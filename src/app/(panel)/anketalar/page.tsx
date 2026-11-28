@@ -6,6 +6,7 @@ import { AnketaTable } from "./table";
 import { LiveRefresh } from "./live-refresh";
 import { ButtonLink, EmptyState, PageHeader } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
+import { cleanupExpiredLinks } from "@/lib/anketa-server";
 import { ANKETA_STATUS_LABELS, type AnketaStatus } from "@/lib/anketa";
 import { startOfTodayTashkent } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
@@ -25,6 +26,8 @@ const FILTERS: { value: string; label: string }[] = [
 
 export default async function AnketalarPage(props: PageProps<"/anketalar">) {
   await requireAdmin();
+  // Muddati o'tgan havolalar Supabase'dan avtomatik o'chiriladi.
+  await cleanupExpiredLinks();
   const params = await props.searchParams;
   const holat = typeof params.holat === "string" ? params.holat : "";
   const today = params.davr === "bugun";
@@ -74,7 +77,7 @@ export default async function AnketalarPage(props: PageProps<"/anketalar">) {
 
       <div className="mt-6">
         {rows?.length ? (
-          <AnketaTable rows={rows} now={new Date().getTime()} />
+          <AnketaTable rows={rows} />
         ) : (
           <EmptyState icon={PencilLine} title="Anketa topilmadi" description="Nomzod anketani yuborgach shu yerda paydo boʻladi. Havola botdagi «Anketa yaratish» orqali beriladi." />
         )}

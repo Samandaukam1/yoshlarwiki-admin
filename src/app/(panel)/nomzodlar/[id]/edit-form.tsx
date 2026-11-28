@@ -181,22 +181,10 @@ export function CandidateEditForm({
       <Card>
         <CardTitle>Portret va video</CardTitle>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field
-            label="Portret havolasi"
-            htmlFor={f("portrait")}
-            hint="Media boʻlimidan yuklab, havolani shu yerga qoʻying."
-            className="sm:col-span-2"
-          >
-            <input
-              id={f("portrait")}
-              name="portrait_url"
-              type="url"
-              disabled={disabled}
-              defaultValue={candidate.portrait_url ?? ""}
-              placeholder="https://…/portraits/…"
-              className={inputClass}
-            />
-          </Field>
+          <p className="rounded-[10px] bg-surface-2 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-ink-2 sm:col-span-2">
+            Portret rasmi oʻng tomondagi <b>«Rasm va Telegram post»</b> kartasidan PNG yoki JPG fayl sifatida
+            yuklanadi — foni avtomatik olib tashlanadi.
+          </p>
 
           <Field label="Portret alt matni" htmlFor={f("alt")}>
             <input

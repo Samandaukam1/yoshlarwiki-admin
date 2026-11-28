@@ -3,7 +3,7 @@
 import { normalizePhone, normalizeUsername, sanitizeAnswers, STEPS } from "@/lib/anketa";
 import { polishAnketa } from "@/lib/anketa-polish";
 import { askPayment } from "@/lib/anketa-publish";
-import { loadActiveLink } from "@/lib/anketa-server";
+import { ensureCandidateForAnketa, loadActiveLink } from "@/lib/anketa-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const BUCKET = "portraits";
@@ -53,10 +53,6 @@ export async function createPhotoUpload(
 
   const ext = MIME_EXT[mime];
   if (!ext) return { ok: false, message: "Faqat PNG yoki JPG rasm yuklang." };
-  // Portret — faqat promptdan chiqqan shaffof PNG/WebP (oq fonli nusxa JPG bo'ladi).
-  if (variant === "portrait" && mime === "image/jpeg") {
-    return { ok: false, message: "Faqat promptdan chiqqan shaffof fonli PNG rasm qabul qilinadi." };
-  }
   if (size > 15 * 1024 * 1024) return { ok: false, message: "Rasm hajmi 15 MB dan oshmasin." };
 
   const path = `anketa/${anketa.id}/${Date.now().toString(36)}-${variant === "white" ? "oq" : "portret"}.${ext}`;
@@ -117,6 +113,9 @@ export async function submitAnketa(token: string, raw: unknown): Promise<Ok> {
 
   if (answers.full_name.length < 3) return { ok: false, message: "F.I.Sh ni toʻliq yozing." };
   if (!answers.phone) return { ok: false, message: "Telefon raqamingizni toʻgʻri kiriting: +998 XX XXX XX XX" };
+  if (!/^@[A-Za-z][A-Za-z0-9_]{4,31}$/.test(answers.telegram)) {
+    return { ok: false, message: "Telegram username’ingizni kiriting (masalan, @username)." };
+  }
   if (!anketa.photo_url) return { ok: false, message: "Profil rasmini yuklang." };
 
   const polished = await polishAnketa(answers);
@@ -141,6 +140,13 @@ export async function submitAnketa(token: string, raw: unknown): Promise<Ok> {
 
   // Havola bir martalik: Supabase'dan butunlay o'chiriladi.
   await db.from("anketa_links").delete().eq("anketa_id", anketa.id);
+
+  // Profil Nomzodlar bo'limiga qoralama sifatida qo'shiladi (anketa o'z joyida qoladi).
+  try {
+    await ensureCandidateForAnketa(anketa.id);
+  } catch (error) {
+    console.error("[anketa] nomzod profili yaratilmadi", error);
+  }
 
   // Havolani yaratgan adminga botda: «… anketani to'ldirdi. To'lov qildimi? ✅ Ha / ❌ Yo'q».
   try {

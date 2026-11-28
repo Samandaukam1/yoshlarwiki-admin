@@ -30,11 +30,13 @@ import {
   type AnketaAnswers,
   type StepKey,
 } from "@/lib/anketa";
-import { checkPromptPortrait } from "@/lib/portrait-check";
-import { processPortrait } from "@/lib/remove-bg";
+import { preloadBackgroundModel, processPortrait } from "@/lib/remove-bg";
 import { createClient } from "@/lib/supabase/client";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
+
+/** Telegram username: 5–32 belgi, harf bilan boshlanadi. */
+const TG_USERNAME = /^[A-Za-z][A-Za-z0-9_]{4,31}$/;
 
 export function AnketaForm({
   token,
@@ -75,8 +77,8 @@ export function AnketaForm({
       return;
     }
     if (done) return;
+    setSaveState("saving");
     const timer = setTimeout(async () => {
-      setSaveState("saving");
       try {
         const res = await saveDraft(token, answers, step);
         if (!res.ok && res.message.startsWith("Havola")) setExpired(true);
@@ -131,6 +133,10 @@ export function AnketaForm({
     }
     if (!normalizePhone(answers.phone)) {
       setError("Telefon raqamingizni toʻgʻri kiriting: +998 XX XXX XX XX");
+      return;
+    }
+    if (!TG_USERNAME.test(answers.telegram.trim().replace(/^@+/, ""))) {
+      setError("Telegram username’ingizni kiriting (masalan, @username).");
       return;
     }
     if (!photo) {
@@ -492,13 +498,13 @@ function StepBody({
 
           <div className="rounded-card border border-line p-4">
             <p className="text-[13px] font-semibold text-ink">
-              Ijtimoiy tarmoqlar <span className="font-normal text-ink-3">— ixtiyoriy</span>
+              Ijtimoiy tarmoqlar <span className="font-normal text-ink-3">— Telegram majburiy</span>
             </p>
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
               <Labeled label="Instagram">
                 <AtInput value={a.instagram} onChange={(v) => update("instagram", v)} placeholder="yoshlarwiki" />
               </Labeled>
-              <Labeled label="Telegram">
+              <Labeled label="Telegram" required>
                 <AtInput value={a.telegram} onChange={(v) => update("telegram", v)} placeholder="yoshlarwiki" />
               </Labeled>
             </div>
@@ -574,11 +580,16 @@ function PhotoStep({
     return signed.path;
   };
 
+  // Fon olib tashlovchi modelni oldindan yuklab qo'yamiz — rasm tanlanganda kutish qisqaradi.
+  useEffect(() => {
+    preloadBackgroundModel("fast");
+  }, []);
+
   const upload = async (file: File | undefined) => {
     if (!file) return;
     setError("");
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-      setError("PNG, JPG yoki WebP formatidagi rasmni yuklang.");
+      setError("Faqat PNG yoki JPG rasm yuklang.");
       return;
     }
     if (file.size > 15 * 1024 * 1024) {
@@ -588,13 +599,9 @@ function PhotoStep({
 
     setUploading(true);
     try {
-      setStatus("Rasm tekshirilmoqda…");
-      const check = await checkPromptPortrait(file, true);
-      if (!check.ok) {
-        setError(check.message);
-        return;
-      }
-      const processed = await processPortrait(file, { removeBackground: true, onStatus: setStatus });
+      // Foni avtomatik olib tashlanadi (rasm allaqachon shaffof bo'lsa — o'zgarmaydi).
+      setStatus("Fon olib tashlanmoqda…");
+      const processed = await processPortrait(file, { removeBackground: true, quality: "fast", onStatus: setStatus });
       if (!processed.removed) {
         throw new Error("Rasm fonini olib tashlab boʻlmadi. Internetni tekshirib, qayta urinib koʻring yoki shaffof fonli PNG yuklang.");
       }
@@ -656,7 +663,7 @@ function PhotoStep({
               <ImagePlus className="size-7" strokeWidth={1.7} />
             </span>
             <span className="text-[15px] font-semibold text-ink">Rasm yuklash</span>
-            <span className="text-[12.5px] text-ink-3">PNG, JPG yoki WebP — fon avtomatik olib tashlanadi</span>
+            <span className="text-[12.5px] text-ink-3">PNG yoki JPG — foni avtomatik olib tashlanadi</span>
           </span>
         )}
 
@@ -683,7 +690,7 @@ function PhotoStep({
       />
 
       <p className="-mt-2 text-center text-[12.5px] leading-relaxed text-ink-3">
-        Avval pastdagi prompt bilan portret yasating. Rasm foni boʻlsa, yuklashda avtomatik olib tashlanadi.
+        Sifatli, yorugʻ rasm tanlang (beldan yuqori). Rasm foni avtomatik olib tashlanadi — hech narsa bosish shart emas.
       </p>
 
       {photo ? (

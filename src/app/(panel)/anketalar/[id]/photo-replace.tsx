@@ -11,8 +11,8 @@ import { processPortrait, type ProcessedPhoto } from "@/lib/remove-bg";
 import { createClient } from "@/lib/supabase/client";
 
 /**
- * Rasmni almashtirish: yangi rasm tanlanadi → foni aniq model bilan avtomatik
- * kesiladi → natija ko'rsatiladi → «Saqlash» bosilsa profil va post yangilanadi.
+ * Rasmni almashtirish (bir bosishda): yangi rasm tanlanadi → foni aniq model bilan
+ * avtomatik kesiladi → darhol saqlanadi → profil va kanaldagi post yangilanadi.
  */
 export function PhotoReplace({ id }: { id: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -46,11 +46,16 @@ export function PhotoReplace({ id }: { id: string }) {
     setBusy(true);
     try {
       const processed = await processPortrait(file, { removeBackground: true, quality: "precise", onStatus: setStatus });
-      setResult(processed);
-      setPreview(URL.createObjectURL(processed.cutout));
       if (!processed.removed) {
+        // Fon kesilmadi — admin ko'rib, o'zi qaror qilsin.
+        setResult(processed);
+        setPreview(URL.createObjectURL(processed.cutout));
         setFeedback({ status: "error", message: "Fonni olib tashlab boʻlmadi — rasm asl holicha. Boshqa rasm tanlang." });
+        return;
       }
+      // Bir bosishda: foni kesilgan rasm darhol saqlanadi, profil va post avtomatik yangilanadi.
+      await save(processed);
+      return;
     } catch (e) {
       setFeedback({ status: "error", message: e instanceof Error ? e.message : "Rasm tayyorlanmadi." });
     } finally {
@@ -69,8 +74,9 @@ export function PhotoReplace({ id }: { id: string }) {
     return signed.path;
   };
 
-  const save = async () => {
-    if (!result) return;
+  const save = async (input: ProcessedPhoto | null = result) => {
+    if (!input) return;
+    const result = input;
     setBusy(true);
     setStatus("Yuklanmoqda…");
     try {
@@ -108,7 +114,7 @@ export function PhotoReplace({ id }: { id: string }) {
             <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} className={btn("secondary", "sm")}>
               <RefreshCw className="size-4" /> Boshqa rasm
             </button>
-            <button type="button" onClick={() => void save()} disabled={busy} className={btn("primary", "sm")}>
+            <button type="button" onClick={() => void save(result)} disabled={busy} className={btn("primary", "sm")}>
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" strokeWidth={2.4} />} Saqlash
             </button>
           </div>

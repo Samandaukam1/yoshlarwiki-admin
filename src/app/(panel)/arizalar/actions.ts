@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { canWrite, requireAdmin } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { APPLICATION_STATUSES, type ApplicationStatus } from "@/lib/constants";
 import type { ActionResult } from "./types";
@@ -117,4 +118,23 @@ export async function convertToCandidate(
       : "Nomzod qoralamasi yaratildi.",
     candidateId: result.candidate_id,
   };
+}
+
+/** Barcha arizalarni o'chiradi (izohlar va holat tarixi ham — cascade). */
+export async function clearAllApplications(): Promise<{ ok: boolean; message: string }> {
+  const admin = await requireAdmin();
+  if (!canWrite(admin)) return { ok: false, message: "Sizda ruxsat yoʻq." };
+
+  const db = createAdminClient();
+  const { count, error } = await db
+    .from("applications")
+    .delete({ count: "exact" })
+    .not("id", "is", null);
+
+  if (error) return { ok: false, message: "Arizalarni oʻchirib boʻlmadi." };
+
+  revalidatePath("/arizalar");
+  revalidatePath("/bot");
+  revalidatePath("/");
+  return { ok: true, message: `${count ?? 0} ta ariza oʻchirildi.` };
 }

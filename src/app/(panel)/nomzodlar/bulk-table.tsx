@@ -3,12 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCheck, CircleCheck, CircleX, Crown, ExternalLink, Loader2, Send, Square, X } from "lucide-react";
+import { CheckCheck, CircleCheck, CircleX, Crown, ExternalLink, KeyRound, Loader2, Send, Square, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 
 import { listPublishedCandidateIds, sendCandidatePostAction } from "./actions";
+import { Countdown } from "@/components/countdown";
 import { Badge, btn, MobileItem, MobileList, TableWrap, Td, Th, type Tone } from "@/components/ui";
-import { PROFILE_THEME_INFO, normalizeTheme } from "@/lib/profile-theme";
 
 export type BulkRow = {
   id: string;
@@ -22,7 +22,9 @@ export type BulkRow = {
   view_count: number;
   updated_label: string;
   post_url: string | null;
-  theme_color: string;
+  /** Saytga kirish hisobi muddati (hisob bo'lmasa — null). */
+  account_expires_at: string | null;
+  is_vip: boolean;
 };
 
 type Progress = {
@@ -67,7 +69,7 @@ export function BulkPostTable({
   const toggleAllVisible = () =>
     setSelected(allVisibleSelected ? new Set() : new Set(publishable.map((r) => r.id)));
 
-  const run = async (ids: string[], onlyNotPosted = false) => {
+  const run = async (ids: string[]) => {
     if (!ids.length || running) return;
     stopRef.current = false;
     setRunning(true);
@@ -79,7 +81,7 @@ export function BulkPostTable({
       state.current = names.get(id) ?? "Nomzod";
       setProgress({ ...state });
       try {
-        const res = await sendCandidatePostAction(id, onlyNotPosted);
+        const res = await sendCandidatePostAction(id);
         if (res.ok) state.ok += 1;
         else state.failed.push({ name: state.current, message: res.message });
       } catch {
@@ -105,7 +107,7 @@ export function BulkPostTable({
     }
     const label = onlyNotPosted ? "post yuborilmagan" : "nashr etilgan BARCHA";
     if (!window.confirm(`${label} ${ids.length} ta nomzodga kanalga post yuborilsinmi?`)) return;
-    await run(ids, onlyNotPosted);
+    await run(ids);
   };
 
   const sendSelected = () => {
@@ -143,21 +145,6 @@ export function BulkPostTable({
     ) : (
       <span className="text-[12px] text-ink-3">—</span>
     );
-
-  const Vip = ({ row }: { row: BulkRow }) => {
-    const theme = normalizeTheme(row.theme_color);
-    if (theme === "standard") return null;
-    const info = PROFILE_THEME_INFO[theme];
-    return (
-      <span
-        className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-white"
-        style={{ background: info.accent }}
-        title={`VIP fon: ${info.label}`}
-      >
-        <Crown className="size-3" /> VIP
-      </span>
-    );
-  };
 
   const pct = progress && progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
@@ -260,8 +247,9 @@ export function BulkPostTable({
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
                     <span className="truncate text-[14.5px] font-semibold text-ink">{item.full_name}</span>
-                    <Vip row={item} />
+                    {item.is_vip ? <Crown className="size-3.5 shrink-0 text-[#c9a227]" aria-label="VIP" /> : null}
                   </span>
+                  <AccountTimer at={item.account_expires_at} />
                   <span className="mt-0.5 block truncate text-[12.5px] text-ink-3">
                     {item.category ?? "Kategoriya yoʻq"}
                   </span>
@@ -328,9 +316,10 @@ export function BulkPostTable({
                     <span className="min-w-0">
                       <span className="flex items-center gap-1.5">
                         <span className="truncate font-semibold text-ink">{item.full_name}</span>
-                        <Vip row={item} />
+                    {item.is_vip ? <Crown className="size-3.5 shrink-0 text-[#c9a227]" aria-label="VIP" /> : null}
                       </span>
                       <span className="block truncate text-[12px] text-ink-3">/{item.slug}</span>
+                      <AccountTimer at={item.account_expires_at} />
                     </span>
                   </Link>
                 </Td>
@@ -362,5 +351,22 @@ export function BulkPostTable({
         </TableWrap>
       </div>
     </>
+  );
+}
+
+/** Hisob muddati: qolgan vaqt jonli sanaladi, tugagan bo'lsa — «Muzlatilgan». */
+function AccountTimer({ at }: { at: string | null }) {
+  if (!at) return null;
+  const frozen = new Date(at).getTime() <= Date.now();
+  return (
+    <span
+      className={`mt-1 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+        frozen ? "bg-danger-soft text-danger" : "bg-success-soft text-success"
+      }`}
+      title="Saytga kirish hisobi"
+    >
+      <KeyRound className="size-3" />
+      <Countdown expiresAt={at} expiredLabel="Muzlatilgan" />
+    </span>
   );
 }

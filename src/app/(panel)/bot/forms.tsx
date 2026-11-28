@@ -26,10 +26,12 @@ export function Feedback({ state }: { state: BotResult }) {
 export function ConnectForm({
   connected,
   username,
+  ttl,
   disabled,
 }: {
   connected: boolean;
   username: string | null;
+  ttl: number;
   disabled: boolean;
 }) {
   const [state, action, pending] = useActionState(connectBot, idleBot);

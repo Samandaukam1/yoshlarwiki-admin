@@ -36,6 +36,8 @@ export async function createAnketaWithLink(input: {
   adminId?: string | null;
 }): Promise<{ anketa: Anketa; url: string; expiresAt: string; ttlHours: number } | null> {
   const db = createAdminClient();
+  // Har yangi havola yaratilganda muddati o'tganlari tozalanadi.
+  await cleanupExpiredLinks();
   const settings = await getBotSettings();
   const ttlHours = settings?.link_ttl_hours ?? 24;
   const expiresAt = new Date(Date.now() + ttlHours * 3_600_000).toISOString();
@@ -278,8 +280,10 @@ async function insertCandidateDetails(db: Db, id: string, a: AnketaAnswers) {
 export async function createCandidateFromAnketa(
   anketa: Anketa,
   adminId: string | null,
+  options: { approve?: boolean } = {},
 ): Promise<{ ok: true; candidateId: string } | { ok: false; message: string }> {
   const db = createAdminClient();
+  const approve = options.approve ?? true;
   const { a, fullName, fields } = candidateFields(anketa);
   const slug = await uniqueSlug(db, fullName);
 
@@ -295,17 +299,74 @@ export async function createCandidateFromAnketa(
 
   await insertCandidateDetails(db, candidate.id, a);
 
-  await db
+  const { data: linked } = await db
     .from("anketalar")
-    .update({
-      status: "tasdiqlandi",
-      candidate_id: candidate.id,
-      approved_at: new Date().toISOString(),
-      profile_url: profileUrlFor(slug),
-    })
-    .eq("id", anketa.id);
+    .update(
+      approve
+        ? {
+            status: "tasdiqlandi",
+            candidate_id: candidate.id,
+            approved_at: new Date().toISOString(),
+            profile_url: profileUrlFor(slug),
+          }
+        : { candidate_id: candidate.id, profile_url: profileUrlFor(slug) },
+    )
+    .eq("id", anketa.id)
+    .is("candidate_id", null)
+    .select("id");
+
+  // Shu payt boshqa so'rov profilni allaqachon yaratgan bo'lsa — ikkinchisini o'chiramiz.
+  if (!linked?.length) {
+    await db.from("candidates").delete().eq("id", candidate.id);
+    const { data: fresh } = await db.from("anketalar").select("candidate_id").eq("id", anketa.id).maybeSingle();
+    if (fresh?.candidate_id) return { ok: true, candidateId: fresh.candidate_id };
+    return { ok: false, message: "Profil yaratilmadi." };
+  }
 
   return { ok: true, candidateId: candidate.id };
+}
+
+/**
+ * Yuborilgan anketani Nomzodlar bo'limiga qoralama profil sifatida qo'shadi
+ * (anketa o'z joyida qoladi, holati o'zgarmaydi). Profil allaqachon bo'lsa — hech narsa qilmaydi.
+ */
+export async function ensureCandidateForAnketa(id: string): Promise<string | null> {
+  const db = createAdminClient();
+  const { data: anketa } = await db.from("anketalar").select("*").eq("id", id).maybeSingle();
+  if (!anketa) return null;
+  if (anketa.candidate_id) return anketa.candidate_id;
+  if (!["yuborildi", "tasdiqlandi", "nashr_etildi"].includes(anketa.status)) return null;
+
+  const created = await createCandidateFromAnketa(anketa, anketa.created_by_admin, { approve: false });
+  return created.ok ? created.candidateId : null;
+}
+
+/** Profili hali yo'q yuborilgan anketalarni Nomzodlarga qo'shadi (eski anketalar uchun). */
+export async function syncAnketaCandidates(limit = 20): Promise<number> {
+  const db = createAdminClient();
+  const { data: rows } = await db
+    .from("anketalar")
+    .select("id")
+    .in("status", ["yuborildi", "tasdiqlandi", "nashr_etildi"])
+    .is("candidate_id", null)
+    // profile_url bor-u candidate_id yo'q — nomzod qo'lda o'chirilgan: qayta yaratilmaydi.
+    .is("profile_url", null)
+    .order("submitted_at", { ascending: true })
+    .limit(limit);
+  let n = 0;
+  for (const row of rows ?? []) {
+    if (await ensureCandidateForAnketa(row.id)) n += 1;
+  }
+  return n;
+}
+
+/** Muddati o'tgan bir martalik havolalarni Supabase'dan o'chiradi. */
+export async function cleanupExpiredLinks(): Promise<void> {
+  try {
+    await createAdminClient().from("anketa_links").delete().lt("expires_at", new Date().toISOString());
+  } catch (error) {
+    console.warn("[anketa] eski havolalar oʻchirilmadi", error);
+  }
 }
 
 /**

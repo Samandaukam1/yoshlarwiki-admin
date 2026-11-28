@@ -82,7 +82,7 @@ export async function connectArizaBot(_prev: BotResult, fd: FormData): Promise<B
     });
   if (error) return { status: "error", message: "Sozlamalar saqlanmadi (yangi SQL ishga tushirilganmi?)." };
 
-  revalidatePath("/ariza-bot");
+  revalidatePath("/bot");
   return { status: "success", message: `@${me.result.username} ulandi.` };
 }
 
@@ -101,7 +101,7 @@ export async function disconnectArizaBot() {
       updated_by: admin.id,
     })
     .eq("id", 1);
-  revalidatePath("/ariza-bot");
+  revalidatePath("/bot");
 }
 
 /* ------------------------------------------------------------------ */
@@ -130,7 +130,7 @@ export async function addArizaBotAdmin(_prev: BotResult, fd: FormData): Promise<
     };
   }
 
-  revalidatePath("/ariza-bot");
+  revalidatePath("/bot");
   return { status: "success", message: `${name} qoʻshildi. Endi u botga kirib /start bosadi.` };
 }
 
@@ -140,11 +140,11 @@ export async function toggleArizaBotAdmin(fd: FormData) {
     .from("ariza_bot_admins")
     .update({ is_active: fd.get("active") === "1", state: {} })
     .eq("id", text(fd, "id"));
-  revalidatePath("/ariza-bot");
+  revalidatePath("/bot");
 }
 
 export async function deleteArizaBotAdmin(fd: FormData) {
   await guard();
   await createAdminClient().from("ariza_bot_admins").delete().eq("id", text(fd, "id"));
-  revalidatePath("/ariza-bot");
+  revalidatePath("/bot");
 }

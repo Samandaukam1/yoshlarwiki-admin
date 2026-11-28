@@ -42,10 +42,9 @@ function decodePng(buf: Buffer): Rgba | null {
   if (!width || !height || depth !== 8 || interlace !== 0 || !channels) return null;
   if (width * height > 4096 * 4096) return null;
 
+  const raw = inflateSync(Buffer.concat(idat));
   const stride = width * channels;
-  const expectedLength = height * (stride + 1);
-  const raw = inflateSync(Buffer.concat(idat), { maxOutputLength: expectedLength });
-  if (raw.length !== expectedLength) return null;
+  if (raw.length < height * (stride + 1)) return null;
   const out = new Uint8Array(height * stride);
   const bpp = channels;
 

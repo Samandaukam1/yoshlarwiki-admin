@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import {
   ArrowRight,
   Bot,
+  BotMessageSquare,
   CalendarDays,
   CircleCheck,
   ClipboardList,
@@ -15,6 +16,7 @@ import {
 
 import { deleteBotAdmin, disconnectBot, toggleBotAdmin } from "./actions";
 import { AddAdminForm, ChannelForm, ConnectForm, TtlForm } from "./forms";
+import { ArizaBotSection } from "../ariza-bot/section";
 import {
   Badge,
   btn,
@@ -32,7 +34,8 @@ import { getBotSettings } from "@/lib/telegram";
 export const metadata: Metadata = { title: "Telegram bot" };
 export const dynamic = "force-dynamic";
 
-export default async function BotPage() {
+export default async function BotPage(props: PageProps<"/bot">) {
+  const tab = (await props.searchParams).bot === "ariza" ? "ariza" : "anketa";
   const admin = await requireAdmin();
   const writable = canWrite(admin);
   const supabase = await createClient();
@@ -50,8 +53,21 @@ export default async function BotPage() {
     <>
       <PageHeader
         title="Telegram bot"
-        description="Telegram adminlar botda «Anketa yaratish» orqali nomzodlarga bir martalik havola beradi."
-      >
+        description="Anketa boti va ariza boshqaruv boti — ikkalasi bitta boʻlimda."
+      />
+
+      <div role="tablist" aria-label="Botlar" className="mt-6 inline-grid w-full grid-cols-2 gap-1 rounded-[12px] border border-line bg-surface-2 p-1 sm:w-auto">
+        <BotTab href="/bot" active={tab === "anketa"} icon={Bot} label="Anketa bot" />
+        <BotTab href="/bot?bot=ariza" active={tab === "ariza"} icon={BotMessageSquare} label="Ariza boshqaruv bot" />
+      </div>
+
+      {tab === "ariza" ? <ArizaBotSection /> : null}
+      {tab === "anketa" ? (
+      <>
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <p className="min-w-0 flex-1 text-[13.5px] text-ink-2">
+          Telegram adminlar botda «Anketa yaratish» orqali nomzodlarga bir martalik havola beradi.
+        </p>
         {connected ? (
           <Badge tone="success">
             <CircleCheck className="mr-1.5 size-3.5" /> @{settings?.bot_username} ulangan
@@ -59,18 +75,18 @@ export default async function BotPage() {
         ) : (
           <Badge tone="warning">Bot ulanmagan</Badge>
         )}
-      </PageHeader>
+      </div>
 
       {!settings ? (
         <p className="mt-6 rounded-[10px] bg-danger-soft px-4 py-3 text-[13px] text-danger">
-          Maʼlumotlar bazasida bot jadvallari topilmadi. <code>supabase/migrations/20261125182400_ariza_bot_and_post_templates.sql</code>{" "}
+          Maʼlumotlar bazasida bot jadvallari topilmadi. <code>supabase/yoshlarwiki 2.0.sql</code>{" "}
           faylini Supabase SQL Editor’da ishga tushiring va <code>SUPABASE_SERVICE_ROLE_KEY</code> sozlanganini tekshiring.
         </p>
       ) : null}
 
       {/* Statistika */}
       {stats ? (
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <StatCard icon={Users} label="Jami nomzodlar" value={stats.total} hint={`${stats.filling} tasi toʻldirmoqda`} href="/anketalar" />
           <StatCard icon={CalendarDays} label="Bugungi nomzodlar" value={stats.today} href="/anketalar?davr=bugun" />
           <StatCard icon={Inbox} label="Toʻlov kutilmoqda" value={stats.submitted} href="/anketalar?holat=yuborildi" />
@@ -135,7 +151,7 @@ export default async function BotPage() {
             </div>
           ) : null}
 
-          <ConnectForm connected={connected} username={settings?.bot_username ?? null} disabled={!writable || !settings} />
+          <ConnectForm connected={connected} username={settings?.bot_username ?? null} ttl={ttl} disabled={!writable || !settings} />
 
           <div className="mt-6 border-t border-line pt-5">
             <TtlForm ttl={ttl} disabled={!writable || !settings} />
@@ -193,6 +209,35 @@ export default async function BotPage() {
           </ul>
         </Card>
       </div>
+      </>
+      ) : null}
     </>
+  );
+}
+
+function BotTab({
+  href,
+  active,
+  icon: Icon,
+  label,
+}: {
+  href: string;
+  active: boolean;
+  icon: typeof Bot;
+  label: string;
+}) {
+  return (
+    <Link
+      href={href}
+      role="tab"
+      aria-selected={active}
+      scroll={false}
+      className={`flex items-center justify-center gap-2 rounded-[9px] px-4 py-2 text-[13px] font-semibold transition-colors ${
+        active ? "bg-surface text-ink shadow-yw" : "text-ink-2 hover:text-ink"
+      }`}
+    >
+      <Icon className="size-4" strokeWidth={1.9} />
+      <span className="truncate">{label}</span>
+    </Link>
   );
 }

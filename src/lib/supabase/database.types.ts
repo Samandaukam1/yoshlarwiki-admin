@@ -499,6 +499,56 @@ export type Database = {
         }
         Relationships: []
       }
+      candidate_accounts: {
+        Row: {
+          candidate_id: string
+          created_at: string
+          expires_at: string
+          failed_attempts: number
+          id: string
+          last_login_at: string | null
+          locked_until: string | null
+          login: string
+          password_enc: string
+          password_hash: string
+          updated_at: string
+        }
+        Insert: {
+          candidate_id: string
+          created_at?: string
+          expires_at: string
+          failed_attempts?: number
+          id?: string
+          last_login_at?: string | null
+          locked_until?: string | null
+          login: string
+          password_enc: string
+          password_hash: string
+          updated_at?: string
+        }
+        Update: {
+          candidate_id?: string
+          created_at?: string
+          expires_at?: string
+          failed_attempts?: number
+          id?: string
+          last_login_at?: string | null
+          locked_until?: string | null
+          login?: string
+          password_enc?: string
+          password_hash?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "candidate_accounts_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: true
+            referencedRelation: "candidates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       candidate_achievements: {
         Row: {
           candidate_id: string
@@ -743,6 +793,35 @@ export type Database = {
           },
         ]
       }
+      candidate_sessions: {
+        Row: {
+          account_id: string
+          created_at: string
+          expires_at: string
+          token_hash: string
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          expires_at: string
+          token_hash: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          expires_at?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "candidate_sessions_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "candidate_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       candidate_social_links: {
         Row: {
           candidate_id: string
@@ -780,6 +859,9 @@ export type Database = {
       }
       candidates: {
         Row: {
+          is_vip: boolean
+          vip_theme: string
+          vip_until: string | null
           about: string | null
           activity_field: string | null
           birth_date: string | null
@@ -824,6 +906,9 @@ export type Database = {
           years_experience: number | null
         }
         Insert: {
+          is_vip?: boolean
+          vip_theme?: string
+          vip_until?: string | null
           about?: string | null
           activity_field?: string | null
           birth_date?: string | null
@@ -868,6 +953,9 @@ export type Database = {
           years_experience?: number | null
         }
         Update: {
+          is_vip?: boolean
+          vip_theme?: string
+          vip_until?: string | null
           about?: string | null
           activity_field?: string | null
           birth_date?: string | null

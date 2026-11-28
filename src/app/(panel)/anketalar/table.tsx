@@ -23,14 +23,14 @@ import type { Database } from "@/lib/supabase/database.types";
 
 type Row = Database["public"]["Tables"]["anketalar"]["Row"];
 
-export function StatusBadge({ row, now }: { row: Row; now: number }) {
-  const expired = row.status === "toldirilmoqda" && new Date(row.expires_at).getTime() < now;
+export function StatusBadge({ row }: { row: Row }) {
+  const expired = row.status === "toldirilmoqda" && new Date(row.expires_at).getTime() < Date.now();
   if (expired) return <Badge tone="danger">Muddati tugagan</Badge>;
 
   const live =
     row.status === "toldirilmoqda" &&
     row.last_activity_at &&
-    now - new Date(row.last_activity_at).getTime() < 60_000;
+    Date.now() - new Date(row.last_activity_at).getTime() < 60_000;
 
   return (
     <Badge tone={ANKETA_STATUS_TONES[row.status]}>
@@ -50,7 +50,7 @@ function stepLabel(row: Row) {
   return `${row.current_step + 1}/${STEPS.length}`;
 }
 
-export function AnketaTable({ rows, now }: { rows: Row[]; now: number }) {
+export function AnketaTable({ rows }: { rows: Row[] }) {
   return (
     <>
       <MobileList>
@@ -62,7 +62,7 @@ export function AnketaTable({ rows, now }: { rows: Row[]; now: number }) {
                 <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">{row.full_name}</span>
               </span>
               <span className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <StatusBadge row={row} now={now} />
+                <StatusBadge row={row} />
                 {row.payment_status !== "yoq" ? (
                   <Badge tone={PAYMENT_TONES[row.payment_status]}>{PAYMENT_LABELS[row.payment_status]}</Badge>
                 ) : null}
@@ -95,7 +95,7 @@ export function AnketaTable({ rows, now }: { rows: Row[]; now: number }) {
                   </Link>
                 </Td>
                 <Td>
-                  <StatusBadge row={row} now={now} />
+                  <StatusBadge row={row} />
                 </Td>
                 <Td>
                   <Badge tone={PAYMENT_TONES[row.payment_status]}>{PAYMENT_LABELS[row.payment_status]}</Badge>

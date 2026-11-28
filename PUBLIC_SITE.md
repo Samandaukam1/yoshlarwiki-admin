@@ -3,7 +3,7 @@
 Bu zip'da faqat **admin panel** bor. Quyidagi ikki o'zgarish **asosiy sayt** kodiga
 qo'shilishi kerak (bazadagi tayyorgarlik admin panel tomonidan qilingan).
 
-Bazaga 2.1 uchun `supabase/migrations/20261127232200_yoshlarwiki_2_1.sql` migratsiyasi kerak.
+Avval Supabase → SQL Editor → `supabase/yoshlarwiki 2.0.sql` ni qayta **Run** qiling.
 
 ---
 

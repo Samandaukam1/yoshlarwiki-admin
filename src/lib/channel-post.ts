@@ -1,6 +1,7 @@
 import "server-only";
 
 import { sanitizeAnswers } from "./anketa";
+import type { AnketaSeo } from "./anketa-polish";
 import type { Anketa } from "./anketa-server";
 import { renderPostImage } from "./post-image";
 import { createAdminClient } from "./supabase/admin";
@@ -22,6 +23,14 @@ function postLink(channel: string, messageId: number, username?: string): string
   if (username) return `https://t.me/${username}/${messageId}`;
   if (channel.startsWith("@")) return `https://t.me/${channel.slice(1)}/${messageId}`;
   return `https://t.me/c/${channel.replace(/^-100/, "")}/${messageId}`;
+}
+
+function clip(text: string, max: number) {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[,.;:\s]+$/, "")}…`;
 }
 
 const VISIBLE_LIMIT = 1024; // Telegram rasm osti matni chegarasi

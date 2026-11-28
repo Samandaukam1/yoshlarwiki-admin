@@ -3,8 +3,9 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 
-// /anketa — nomzodlar bir martalik havola orqali kiradi; /api/telegram, /api/ariza-bot — bot webhook'lari.
-const PUBLIC_PATHS = ["/login", "/auth", "/anketa", "/api/telegram", "/api/ariza-bot"];
+// /anketa — nomzodlar bir martalik havola orqali kiradi; /api/telegram, /api/ariza-bot — bot webhook'lari;
+// /api/kabinet — saytdagi nomzod kabineti (o'z sessiya tokeni bilan himoyalangan).
+const PUBLIC_PATHS = ["/login", "/auth", "/anketa", "/api/telegram", "/api/ariza-bot", "/api/kabinet"];
 
 /**
  * Har bir so'rovda Supabase sessiyasini yangilaydi va admin sahifalarini

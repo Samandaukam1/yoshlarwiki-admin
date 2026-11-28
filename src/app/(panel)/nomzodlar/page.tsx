@@ -16,6 +16,8 @@ import {
   CANDIDATE_STATUS_TONES,
   type CandidateStatus,
 } from "@/lib/constants";
+import { syncAnketaCandidates } from "@/lib/anketa-server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { USER_SITE_URL } from "@/lib/config";
 
@@ -34,6 +36,9 @@ export default async function CandidatesPage(props: PageProps<"/nomzodlar">) {
 
   const status = str("status");
   const term = str("q");
+  // Yuborilgan anketalar profili hali yo'q bo'lsa — Nomzodlarga qo'shiladi (anketalar o'z joyida qoladi).
+  if (writable) await syncAnketaCandidates().catch(() => 0);
+
   const supabase = await createClient();
 
   let query = supabase
@@ -51,6 +56,17 @@ export default async function CandidatesPage(props: PageProps<"/nomzodlar">) {
   }
 
   const { data: rows, count } = await query;
+
+  // Saytga kirish hisoblari muddati (ro'yxatda jonli hisoblagich).
+  const ids = (rows ?? []).map((row) => row.id);
+  const { data: accounts } = ids.length
+    ? await createAdminClient()
+        .from("candidate_accounts")
+        .select("candidate_id, expires_at")
+        .in("candidate_id", ids)
+        .then((r) => r, () => ({ data: null }))
+    : { data: null };
+  const expiry = new Map((accounts ?? []).map((a) => [a.candidate_id, a.expires_at]));
   const siteUrl = USER_SITE_URL;
 
   return (
@@ -101,7 +117,8 @@ export default async function CandidatesPage(props: PageProps<"/nomzodlar">) {
               view_count: item.view_count,
               updated_label: formatDateTime(item.updated_at),
               post_url: item.post_url,
-              theme_color: item.theme_color,
+              account_expires_at: expiry.get(item.id) ?? null,
+              is_vip: item.is_vip,
             } satisfies BulkRow;
           })}
         />

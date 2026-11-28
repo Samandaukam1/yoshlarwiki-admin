@@ -4,12 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { canWrite, requireAdmin } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { CANDIDATE_STATUSES, slugify, type CandidateStatus } from "@/lib/constants";
 import type { CmsResult } from "./types";
 import { sendCandidatePost } from "@/lib/candidate-post";
-import { isProfileTheme, PROFILE_THEME_INFO } from "@/lib/profile-theme";
-import { adminBaseUrl } from "@/lib/telegram";
+import { applyCandidatePhoto, createCandidatePhotoUploadUrl } from "@/lib/candidate-photo";
 
 /* ------------------------------------------------------------------ */
 /* Yordamchilar                                                       */
@@ -128,7 +128,6 @@ export async function saveCandidate(
       title: nullable(formData, "title"),
       intro: nullable(formData, "intro"),
       about: nullable(formData, "about"),
-      portrait_url: nullable(formData, "portrait_url"),
       portrait_alt: nullable(formData, "portrait_alt"),
       video_url: nullable(formData, "video_url"),
       birth_date: nullable(formData, "birth_date"),
@@ -354,37 +353,27 @@ export async function setCandidateCategories(
 }
 
 /* ------------------------------------------------------------------ */
-/* Profil foni: Oddiy yoki VIP (Ko'k / Oltin / Pushti)                */
+/* Profil rasmi: almashtirish (foni brauzerda avtomatik kesiladi)     */
 /* ------------------------------------------------------------------ */
 
-export async function setProfileTheme(
-  _previous: CmsResult,
-  formData: FormData,
-): Promise<CmsResult> {
+export async function createCandidatePhotoUpload(
+  id: string,
+  mime: string,
+  size: number,
+  variant: "portrait" | "white",
+): Promise<{ ok: true; path: string; uploadToken: string } | { ok: false; message: string }> {
   await guard();
-  const id = text(formData, "id");
-  const theme = text(formData, "theme");
-  if (!isProfileTheme(theme)) return { status: "error", message: "Notoʻgʻri fon." };
+  return createCandidatePhotoUploadUrl(id, mime, size, variant);
+}
 
-  const info = PROFILE_THEME_INFO[theme];
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("candidates")
-    .update({
-      theme_color: theme,
-      // Sayt boshqa domenda — rasm to'liq manzil bilan saqlanadi.
-      profile_bg_url: info.image ? `${await adminBaseUrl()}${info.image}` : null,
-    })
-    .eq("id", id);
-
-  if (error) return { status: "error", message: "Saqlab boʻlmadi. SQL faylni qayta ishga tushiring." };
-
+/** Yangi rasm saqlanadi → profil, bog'langan anketa va (bo'lsa) kanaldagi post avtomatik yangilanadi. */
+export async function confirmCandidatePhoto(id: string, path: string, whitePath: string | null) {
+  await guard();
+  const res = await applyCandidatePhoto(id, path, whitePath);
   revalidatePath(`/nomzodlar/${id}`);
   revalidatePath("/nomzodlar");
-  return {
-    status: "success",
-    message: info.vip ? `VIP fon tanlandi: ${info.label}.` : "Oddiy fon tanlandi.",
-  };
+  revalidatePath("/anketalar");
+  return res;
 }
 
 /* ------------------------------------------------------------------ */
@@ -393,11 +382,13 @@ export async function setProfileTheme(
 
 export async function sendCandidatePostAction(
   id: string,
-  onlyNotPosted = false,
-): Promise<{ ok: true; url: string } | { ok: false; message: string }> {
+  update = false,
+): Promise<{ ok: true; url: string; imageUrl: string | null; updated: boolean } | { ok: false; message: string }> {
   await guard();
-  const result = await sendCandidatePost(id, onlyNotPosted);
+  const result = await sendCandidatePost(id, { update });
   revalidatePath("/nomzodlar");
+  revalidatePath(`/nomzodlar/${id}`);
+  revalidatePath("/anketalar");
   return result;
 }
 
@@ -414,4 +405,33 @@ export async function listPublishedCandidateIds(onlyNotPosted: boolean): Promise
   if (onlyNotPosted) query = query.is("post_url", null);
   const { data } = await query;
   return (data ?? []).map((row) => row.id);
+}
+
+/* ------------------------------------------------------------------ */
+/* VIP profil: nomzod kabinetda o'z dizaynini tanlay oladi            */
+/* ------------------------------------------------------------------ */
+
+export async function setCandidateVip(id: string, vip: boolean): Promise<{ ok: boolean; message: string }> {
+  await guard();
+  const supabase = await createClient();
+  // Hisob muddati ham yangilanadi (VIP dizayn faqat muddat ichida ko'rinadi).
+  const { data: account } = await createAdminClient()
+    .from("candidate_accounts")
+    .select("expires_at")
+    .eq("candidate_id", id)
+    .maybeSingle()
+    .then((r) => r, () => ({ data: null }));
+  const { error } = await supabase
+    .from("candidates")
+    .update({ is_vip: vip, vip_until: account?.expires_at ?? null })
+    .eq("id", id);
+  if (error) return { ok: false, message: "Saqlab boʻlmadi. SQL faylni qayta ishga tushiring." };
+  revalidatePath(`/nomzodlar/${id}`);
+  revalidatePath("/nomzodlar");
+  return {
+    ok: true,
+    message: vip
+      ? "VIP yoqildi: nomzod kabinetda oʻz dizaynini tanlay oladi."
+      : "VIP oʻchirildi: profil oddiy dizaynda koʻrinadi.",
+  };
 }

@@ -30,7 +30,18 @@ async function anketaForCandidate(db: Db, id: string) {
     .limit(1)
     .maybeSingle();
 
-  if (linked?.photo_url) return { candidate, anketa: linked, real: true } as const;
+  if (linked?.photo_url) {
+    // Profildagi rasm va post havolasi asosiy — anketadagidan farq qilsa, profilnikini olamiz.
+    const samePhoto = linked.photo_url === candidate.portrait_url;
+    const anketa = {
+      ...linked,
+      photo_url: candidate.portrait_url,
+      photo_white_url: samePhoto ? linked.photo_white_url : null,
+      post_url: candidate.post_url ?? linked.post_url,
+      post_image_url: candidate.post_image_url ?? linked.post_image_url,
+    } as Anketa;
+    return { candidate, anketa, real: true } as const;
+  }
 
   const [{ data: education }, { data: experience }, { data: achievements }, { data: projects }, region] =
     await Promise.all([
@@ -85,44 +96,36 @@ async function anketaForCandidate(db: Db, id: string) {
   return { candidate, anketa: synthetic, real: false } as const;
 }
 
+/**
+ * Kanalga post. `update: true` — mavjud post (rasm va matn) tahrirlanadi, havola o'zgarmaydi;
+ * post hali bo'lmasa yoki tahrirlab bo'lmasa — yangi post yuboriladi.
+ */
 export async function sendCandidatePost(
   id: string,
-  onlyNotPosted = false,
-): Promise<{ ok: true; url: string } | { ok: false; message: string }> {
+  options: { update?: boolean } = {},
+): Promise<{ ok: true; url: string; imageUrl: string | null; updated: boolean } | { ok: false; message: string }> {
   const db = createAdminClient();
   const found = await anketaForCandidate(db, id);
   if ("error" in found) return { ok: false, message: found.error ?? "Xato." };
 
   const { candidate, anketa, real } = found;
-  const existingUrl = candidate.post_url ?? anketa.post_url;
-  if (onlyNotPosted && existingUrl) return { ok: true, url: existingUrl };
-
   const profileUrl = profileUrlFor(candidate.slug);
-  const post = await postToChannel(anketa, profileUrl);
+  const post = await postToChannel(anketa, profileUrl, { update: options.update && !!anketa.post_url });
   if (!post.ok) return { ok: false, message: post.message };
 
   const now = new Date().toISOString();
-  const { error: candidateError } = await db
+  await db
     .from("candidates")
     .update({ post_url: post.url, post_image_url: post.imageUrl, posted_at: now })
-    .eq("id", candidate.id)
-    .select("id")
-    .single();
-
-  if (candidateError) {
-    return { ok: false, message: `Post yuborildi, lekin profilga havola yozilmadi: ${post.url}` };
-  }
+    .eq("id", candidate.id);
 
   // Anketadagi post havolasi ham yangisiga — keyingi tahrirlar shu postni yangilaydi.
   if (real) {
-    const { error: anketaError } = await db
+    await db
       .from("anketalar")
       .update({ post_url: post.url, post_image_url: post.imageUrl ?? anketa.post_image_url })
       .eq("id", anketa.id);
-    if (anketaError) {
-      return { ok: false, message: `Post yuborildi, lekin anketaga havola yozilmadi: ${post.url}` };
-    }
   }
 
-  return { ok: true, url: post.url };
+  return { ok: true, url: post.url, imageUrl: post.imageUrl, updated: !!anketa.post_url && post.url === anketa.post_url };
 }

@@ -13,9 +13,11 @@ import {
   SocialSection,
   StatusControls,
 } from "./sections";
-import { ProfileThemePicker, SendPostCard } from "./theme-picker";
+import { AccountCard } from "./account-card";
+import { VipCard } from "./vip-card";
+import { isVipTheme } from "@/lib/vip-theme";
+import { CandidatePhotoPost } from "./photo-post";
 import { deleteCandidate } from "../actions";
-import { normalizeTheme } from "@/lib/profile-theme";
 import { Badge, btn, Card, CardTitle, PageHeader } from "@/components/ui";
 import { canWrite, requireAdmin } from "@/lib/auth";
 import {
@@ -23,6 +25,8 @@ import {
   CANDIDATE_STATUS_TONES,
   type CandidateStatus,
 } from "@/lib/constants";
+import { decryptPassword } from "@/lib/candidate-account";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { USER_SITE_URL } from "@/lib/config";
 
@@ -63,6 +67,30 @@ export default async function EditCandidatePage(
     supabase.from("candidate_projects").select("*").eq("candidate_id", id).order("sort_order"),
     supabase.from("candidate_social_links").select("*").eq("candidate_id", id).order("sort_order"),
   ]);
+  const { data: linkedAnketa } = await supabase
+    .from("anketalar")
+    .select("post_image_url")
+    .eq("candidate_id", id)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  // Saytga kirish hisobi (jadval faqat server kalitida o'qiladi).
+  const { data: accountRow } = await createAdminClient()
+    .from("candidate_accounts")
+    .select("*")
+    .eq("candidate_id", id)
+    .maybeSingle()
+    .then((r) => r, () => ({ data: null }));
+  const account = accountRow
+    ? {
+        login: accountRow.login,
+        password: decryptPassword(accountRow.password_enc),
+        createdAt: accountRow.created_at,
+        expiresAt: accountRow.expires_at,
+        lastLoginAt: accountRow.last_login_at,
+      }
+    : null;
 
   const writable = canWrite(admin);
   const status = candidate.status as CandidateStatus;
@@ -156,14 +184,26 @@ export default async function EditCandidatePage(
             </p>
           </Card>
 
-          <ProfileThemePicker
+          <VipCard
             candidateId={id}
-            current={normalizeTheme(candidate.theme_color)}
+            initial={candidate.is_vip}
+            theme={isVipTheme(candidate.vip_theme) ? candidate.vip_theme : "default"}
             disabled={!writable}
           />
 
-          <SendPostCard
+          <AccountCard
             candidateId={id}
+            candidateName={candidate.full_name}
+            loginUrl={`${siteUrl}/kirish`}
+            initial={account}
+            disabled={!writable}
+          />
+
+          <CandidatePhotoPost
+            candidateId={id}
+            name={candidate.full_name}
+            portraitUrl={candidate.portrait_url}
+            postImageUrl={candidate.post_image_url ?? linkedAnketa?.post_image_url ?? null}
             postUrl={candidate.post_url}
             published={status === "published"}
             disabled={!writable}

@@ -65,7 +65,7 @@ export default async function AnketaDetailPage(props: PageProps<"/anketalar/[id]
       <div className="mt-3">
         <PageHeader title={fullName}>
           <GenderBadge gender={anketa.gender} />
-          <StatusBadge row={anketa} now={new Date().getTime()} />
+          <StatusBadge row={anketa} />
           {anketa.payment_status !== "yoq" ? (
             <Badge tone={PAYMENT_TONES[anketa.payment_status]}>{PAYMENT_LABELS[anketa.payment_status]}</Badge>
           ) : null}

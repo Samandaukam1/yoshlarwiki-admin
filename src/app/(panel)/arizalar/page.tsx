@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
 
+import { ClearAllApplications } from "./clear-all";
 import { ApplicationFilters } from "./filters";
 import {
   Badge,
@@ -14,7 +15,7 @@ import {
   Td,
   Th,
 } from "@/components/ui";
-import { requireAdmin } from "@/lib/auth";
+import { canWrite, requireAdmin } from "@/lib/auth";
 import {
   AGE_RANGE_LABELS,
   GENDER_LABELS,
@@ -43,7 +44,7 @@ function periodStart(period: string | undefined): string | null {
 export default async function ApplicationsPage(
   props: PageProps<"/arizalar">,
 ) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const searchParams = await props.searchParams;
 
   const str = (key: string) => {
@@ -99,6 +100,9 @@ export default async function ApplicationsPage(
   ].sort() as string[];
 
   const total = count ?? 0;
+  const { count: allCount } = await supabase
+    .from("applications")
+    .select("id", { count: "exact", head: true });
   const pages = Math.ceil(total / PER_PAGE);
 
   const pageHref = (target: number) => {
@@ -118,7 +122,9 @@ export default async function ApplicationsPage(
       <PageHeader
         title={period === "today" ? "Bugungi arizalar" : "Arizalar"}
         description={`${total} ta ariza${status ? ` — ${STATUS_LABELS[status as ApplicationStatus]}` : ""}`}
-      />
+      >
+        {canWrite(admin) ? <ClearAllApplications total={allCount ?? 0} /> : null}
+      </PageHeader>
 
       <div className="mt-6">
         <ApplicationFilters promoCodes={promoCodes} />
