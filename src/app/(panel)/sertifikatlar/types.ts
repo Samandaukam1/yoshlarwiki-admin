@@ -1,15 +1,17 @@
 /** Sertifikat turlari — `certificate_type` enumi bilan bir xil. */
-export const CERTIFICATE_TYPES = ["mualliflik", "azolik"] as const;
+export const CERTIFICATE_TYPES = ["mualliflik", "azolik", "volyontyorlik"] as const;
 export type CertificateType = (typeof CERTIFICATE_TYPES)[number];
 
 export const CERTIFICATE_LABELS: Record<CertificateType, string> = {
   mualliflik: "Mualliflik sertifikati",
   azolik: "Aʼzolik sertifikati",
+  volyontyorlik: "Volyontyorlik sertifikati",
 };
 
 export const CERTIFICATE_SHORT: Record<CertificateType, string> = {
   mualliflik: "Mualliflik",
   azolik: "Aʼzolik",
+  volyontyorlik: "Volyontyorlik",
 };
 
 /** Imzo sozlamalari — saytdagi DEFAULT_CERTIFICATE_SETTINGS bilan bir xil. */

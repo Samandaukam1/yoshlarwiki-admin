@@ -210,6 +210,7 @@ function CandidatePicker({
 /* ------------------------------------------------------------------ */
 
 function TypePreview({ type }: { type: CertificateType }) {
+  if (type === "volyontyorlik") return <span className="block aspect-[4/3] rounded-lg bg-cover bg-center" style={{ backgroundImage: "url(/certificates/volunteer-preview.png)" }} />;
   if (type === "mualliflik") {
     return (
       <span className="relative block aspect-[1123/794] overflow-hidden rounded-[8px] bg-linear-to-br from-[#f9fafb] via-[#eef1f5] to-[#f6f7f9] ring-1 ring-black/5">
@@ -247,6 +248,7 @@ function TypePreview({ type }: { type: CertificateType }) {
 }
 
 const TYPE_HINTS: Record<CertificateType, string> = {
+  volyontyorlik: "Loyihadagi ijtimoiy va volyontyorlik faoliyati uchun. Montserrat Bold shriftida.",
   mualliflik: "Maqola va materiallar taqdim etgan mualliflarga. Klassik, rasmiy uslub.",
   azolik: "YoshlarWiki aʼzoligini tasdiqlaydi. Brend uslubida, nomzod portreti bilan.",
 };
@@ -419,7 +421,7 @@ export function CreateCertificateForm({
       <fieldset>
         <legend className="block text-[13px] font-semibold text-ink">3. Sertifikat turi</legend>
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
-          {(["mualliflik", "azolik"] as const).map((option) => (
+          {(["mualliflik", "azolik", "volyontyorlik"] as const).map((option) => (
             <label
               key={option}
               className={`group cursor-pointer rounded-[14px] border p-3 transition-all ${
