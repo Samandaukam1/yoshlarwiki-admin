@@ -24,13 +24,13 @@ import type { Database } from "@/lib/supabase/database.types";
 type Row = Database["public"]["Tables"]["anketalar"]["Row"];
 
 export function StatusBadge({ row }: { row: Row }) {
-  const expired = row.status === "toldirilmoqda" && new Date(row.expires_at).getTime() < Date.now();
+  const expired = row.status === "toldirilmoqda" && new Date(row.expires_at).getTime() < new Date().getTime();
   if (expired) return <Badge tone="danger">Muddati tugagan</Badge>;
 
   const live =
     row.status === "toldirilmoqda" &&
     row.last_activity_at &&
-    Date.now() - new Date(row.last_activity_at).getTime() < 60_000;
+    new Date().getTime() - new Date(row.last_activity_at).getTime() < 60_000;
 
   return (
     <Badge tone={ANKETA_STATUS_TONES[row.status]}>

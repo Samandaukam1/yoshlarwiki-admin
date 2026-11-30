@@ -232,7 +232,7 @@ function ExistingAccount({
   run: Run;
   onExpire: () => void;
 }) {
-  const frozen = new Date(account.expiresAt).getTime() <= Date.now();
+  const frozen = new Date(account.expiresAt).getTime() <= new Date().getTime();
   const [login, setLogin] = useState(account.login);
   const [show, setShow] = useState(false);
   const [newPassword, setNewPassword] = useState("");

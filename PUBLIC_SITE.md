@@ -91,3 +91,18 @@ export function ViewCounter({ slug, initial }: { slug: string; initial: number }
 Profil sahifasida `👁 {candidate.view_count}` o'rniga `<ViewCounter slug={candidate.slug} initial={candidate.view_count} />`
 qo'ying va server tomondagi eski `increment_candidate_view` chaqiruvi hamda cookie/localStorage tekshiruvini o'chiring
 (aks holda bitta ochilish 2 ta sanaladi).
+
+---
+
+## 3. Hamkor havolalari: yoshlarwiki.uz/hamkor/<ism>
+
+Ariza sahifasi admin panelda tayyor (`/hamkor/<ism>`). Asosiy saytda shu yo'lni admin panelga
+yo'naltirish kifoya — `next.config.ts` ga qo'shing (manzil satrida `yoshlarwiki.uz/hamkor/sanjar` qoladi):
+
+```ts
+async rewrites() {
+  return [
+    { source: "/hamkor/:slug", destination: "https://yoshlarwiki-admin.vercel.app/hamkor/:slug" },
+  ];
+},
+```

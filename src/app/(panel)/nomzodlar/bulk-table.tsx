@@ -357,7 +357,7 @@ export function BulkPostTable({
 /** Hisob muddati: qolgan vaqt jonli sanaladi, tugagan bo'lsa — «Muzlatilgan». */
 function AccountTimer({ at }: { at: string | null }) {
   if (!at) return null;
-  const frozen = new Date(at).getTime() <= Date.now();
+  const frozen = new Date(at).getTime() <= new Date().getTime();
   return (
     <span
       className={`mt-1 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${

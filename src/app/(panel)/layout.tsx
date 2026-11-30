@@ -7,10 +7,12 @@ export default async function PanelLayout({ children }: LayoutProps<"/">) {
   const admin = await requireAdmin();
   const supabase = await createClient();
 
-  const [{ count }, { count: anketaCount }] = await Promise.all([
+  const [{ count }, { count: anketaCount }, { count: partnerCount }] = await Promise.all([
     supabase.from("applications").select("id", { count: "exact", head: true }).eq("status", "yangi"),
     // Tekshiruv kutayotgan anketalar (jadval bo'lmasa — 0).
     supabase.from("anketalar").select("id", { count: "exact", head: true }).eq("status", "yuborildi"),
+    // Hamkor havolalaridan kelgan yangi arizalar (jadval bo'lmasa — 0).
+    supabase.from("partner_applications").select("id", { count: "exact", head: true }).eq("status", "yangi"),
   ]);
 
   return (
@@ -24,6 +26,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/">) {
         siteUrl={USER_SITE_URL}
         newApplications={count ?? 0}
         newAnketalar={anketaCount ?? 0}
+        newPartnerApplications={partnerCount ?? 0}
       />
 
       {/* Telefonda pastda tab-panel bor — kontent uning ostida qolmasin. */}

@@ -340,6 +340,238 @@ export type Database = {
           },
         ]
       }
+      partners: {
+        Row: {
+          id: string
+          full_name: string
+          slug: string
+          is_active: boolean
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          full_name: string
+          slug: string
+          is_active?: boolean
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          full_name?: string
+          slug?: string
+          is_active?: boolean
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      partner_applications: {
+        Row: {
+          id: string
+          partner_id: string | null
+          partner_name: string
+          partner_slug: string
+          full_name: string
+          phone: string
+          promo_code: string | null
+          telegram: string
+          gender: Database["public"]["Enums"]["gender"]
+          age_range: Database["public"]["Enums"]["age_range"]
+          status: Database["public"]["Enums"]["application_status"]
+          contacted_at: string | null
+          converted_candidate_id: string | null
+          ip_hash: string | null
+          user_agent: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          partner_id?: string | null
+          partner_name: string
+          partner_slug: string
+          full_name: string
+          phone: string
+          promo_code?: string | null
+          telegram: string
+          gender: Database["public"]["Enums"]["gender"]
+          age_range: Database["public"]["Enums"]["age_range"]
+          status?: Database["public"]["Enums"]["application_status"]
+          contacted_at?: string | null
+          converted_candidate_id?: string | null
+          ip_hash?: string | null
+          user_agent?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          partner_id?: string | null
+          partner_name?: string
+          partner_slug?: string
+          full_name?: string
+          phone?: string
+          promo_code?: string | null
+          telegram?: string
+          gender?: Database["public"]["Enums"]["gender"]
+          age_range?: Database["public"]["Enums"]["age_range"]
+          status?: Database["public"]["Enums"]["application_status"]
+          contacted_at?: string | null
+          converted_candidate_id?: string | null
+          ip_hash?: string | null
+          user_agent?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      partner_application_notes: {
+        Row: {
+          id: string
+          application_id: string
+          author_id: string | null
+          body: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          application_id: string
+          author_id?: string | null
+          body: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          application_id?: string
+          author_id?: string | null
+          body?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "partner_application_notes_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "admin_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      partner_application_status_history: {
+        Row: {
+          id: string
+          application_id: string
+          from_status: Database["public"]["Enums"]["application_status"] | null
+          to_status: Database["public"]["Enums"]["application_status"]
+          changed_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          application_id: string
+          from_status?: Database["public"]["Enums"]["application_status"] | null
+          to_status: Database["public"]["Enums"]["application_status"]
+          changed_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          application_id?: string
+          from_status?: Database["public"]["Enums"]["application_status"] | null
+          to_status?: Database["public"]["Enums"]["application_status"]
+          changed_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "partner_application_status_history_changed_by_fkey"
+            columns: ["changed_by"]
+            isOneToOne: false
+            referencedRelation: "admin_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      partner_bot_settings: {
+        Row: {
+          id: number
+          bot_token: string | null
+          bot_username: string | null
+          webhook_secret: string | null
+          webhook_url: string | null
+          connected_at: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          id?: number
+          bot_token?: string | null
+          bot_username?: string | null
+          webhook_secret?: string | null
+          webhook_url?: string | null
+          connected_at?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: number
+          bot_token?: string | null
+          bot_username?: string | null
+          webhook_secret?: string | null
+          webhook_url?: string | null
+          connected_at?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      partner_bot_admins: {
+        Row: {
+          id: string
+          full_name: string
+          telegram_id: number
+          telegram_username: string | null
+          partner_id: string | null
+          chat_id: number | null
+          is_active: boolean
+          state: Json
+          last_seen_at: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          full_name: string
+          telegram_id: number
+          telegram_username?: string | null
+          partner_id?: string | null
+          chat_id?: number | null
+          is_active?: boolean
+          state?: Json
+          last_seen_at?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          full_name?: string
+          telegram_id?: number
+          telegram_username?: string | null
+          partner_id?: string | null
+          chat_id?: number | null
+          is_active?: boolean
+          state?: Json
+          last_seen_at?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       ariza_bot_admins: {
         Row: {
           chat_id: number | null
@@ -1262,6 +1494,25 @@ export type Database = {
     Functions: {
       build_search_query: { Args: { p_query: string }; Returns: unknown }
       can_write: { Args: never; Returns: boolean }
+      convert_partner_application_to_candidate: {
+        Args: { p_application_id: string }
+        Returns: Json
+      }
+      get_partner_public: { Args: { p_slug: string }; Returns: Json }
+      submit_partner_application: {
+        Args: {
+          p_slug: string
+          p_full_name: string
+          p_phone: string
+          p_telegram: string
+          p_gender: string
+          p_age_range: string
+          p_promo_code?: string
+          p_ip_hash?: string
+          p_user_agent?: string
+        }
+        Returns: Json
+      }
       convert_application_to_candidate: {
         Args: { p_application_id: string }
         Returns: Json

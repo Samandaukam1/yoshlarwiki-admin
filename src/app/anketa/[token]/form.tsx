@@ -77,8 +77,8 @@ export function AnketaForm({
       return;
     }
     if (done) return;
-    setSaveState("saving");
     const timer = setTimeout(async () => {
+      setSaveState("saving");
       try {
         const res = await saveDraft(token, answers, step);
         if (!res.ok && res.message.startsWith("Havola")) setExpired(true);
