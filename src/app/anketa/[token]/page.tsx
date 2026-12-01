@@ -26,11 +26,14 @@ export default async function AnketaPage(props: PageProps<"/anketa/[token]">) {
       .eq("id", anketa.id);
   }
 
+  const { data: categories, error: categoryError } = await createAdminClient().from("categories").select("id, name").eq("is_active", true).order("sort_order").order("name");
+  if (categoryError) throw new Error("Kategoriyalarni yuklab boʻlmadi.");
   const answers = sanitizeAnswers(anketa.answers);
   if (!answers.full_name) answers.full_name = anketa.full_name;
 
   return (
     <AnketaForm
+      categories={categories ?? []}
       token={token}
       fullName={anketa.full_name}
       gender={anketa.gender}

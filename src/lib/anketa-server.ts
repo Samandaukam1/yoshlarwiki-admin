@@ -171,6 +171,7 @@ function candidateFields(anketa: Anketa) {
     a,
     fullName,
     fields: {
+      ...(a.category_id ? { primary_category_id: a.category_id } : {}),
       full_name: fullName,
       gender: anketa.gender,
       title: seo.title || a.activity || null,
@@ -196,6 +197,10 @@ function candidateFields(anketa: Anketa) {
 
 /** Ta'lim, tajriba, yutuq, loyiha va ijtimoiy tarmoqlar — profilga yoziladi. */
 async function insertCandidateDetails(db: Db, id: string, a: AnketaAnswers) {
+  if (a.category_id) {
+    const { error } = await db.from("candidate_categories").upsert({ candidate_id: id, category_id: a.category_id }, { onConflict: "candidate_id,category_id" });
+    if (error) throw error;
+  }
   const jobs: PromiseLike<unknown>[] = [];
 
   if (a.study_place) {

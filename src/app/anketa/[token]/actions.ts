@@ -118,7 +118,10 @@ export async function submitAnketa(token: string, raw: unknown): Promise<Ok> {
   }
   if (!anketa.photo_url) return { ok: false, message: "Profil rasmini yuklang." };
 
+  const { data: category } = await createAdminClient().from("categories").select("id").eq("id", answers.category_id).eq("is_active", true).maybeSingle();
+  if (!category) return { ok: false, message: "Kategoriyalardan bittasini tanlang." };
   const polished = await polishAnketa(answers);
+  polished.answers.category_id = answers.category_id;
   const db = createAdminClient();
 
   const { error } = await db

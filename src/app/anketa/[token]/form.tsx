@@ -39,6 +39,7 @@ type SaveState = "idle" | "saving" | "saved" | "error";
 const TG_USERNAME = /^[A-Za-z][A-Za-z0-9_]{4,31}$/;
 
 export function AnketaForm({
+  categories,
   token,
   fullName,
   gender,
@@ -48,6 +49,7 @@ export function AnketaForm({
   expiresAt,
   prompt,
 }: {
+  categories: { id: string; name: string }[];
   token: string;
   fullName: string;
   gender: "erkak" | "ayol";
@@ -127,6 +129,10 @@ export function AnketaForm({
 
   const submit = () => {
     setError("");
+    if (!categories.some((category) => category.id === answers.category_id)) {
+      setError("Kategoriyalardan bittasini tanlang.");
+      return;
+    }
     if (answers.full_name.trim().length < 3) {
       setError("F.I.Sh ni toʻliq yozing.");
       return;
@@ -237,6 +243,15 @@ export function AnketaForm({
               <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-2">{current.hint}</p>
 
               <div className="mt-6">
+                {current.key === "final" ? (
+                  <label className="mb-6 block text-sm font-semibold">
+                    Kategoriya
+                    <select value={answers.category_id} onChange={(event) => update("category_id", event.target.value)} required className="mt-2 block w-full rounded-xl border border-line bg-surface p-3 text-ink">
+                      <option value="">Kategoriyani tanlang</option>
+                      {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+                    </select>
+                  </label>
+                ) : null}
                 <StepBody
                   stepKey={current.key}
                   answers={answers}

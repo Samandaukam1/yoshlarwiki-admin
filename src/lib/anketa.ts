@@ -54,6 +54,7 @@ export type ProjectItem = { title: string; url: string; description: string };
 export type SocialItem = { platform: string; url: string };
 
 export type AnketaAnswers = {
+  category_id: string;
   full_name: string;
   birth_date: string; // YYYY-MM-DD
   birth_place: string;
@@ -87,6 +88,7 @@ export function emptyAnswers(fullName = ""): AnketaAnswers {
     projects: [],
     socials: [],
     extra: "",
+    category_id: "",
     phone: "",
     instagram: "",
     telegram: "",
@@ -183,6 +185,7 @@ export function sanitizeAnswers(raw: unknown): AnketaAnswers {
       url: str(row.url, 300),
     })),
     extra: str(r.extra, LIMITS.long),
+    category_id: str(r.category_id, 36),
     phone: str(r.phone, 30),
     instagram: str(r.instagram, 60),
     telegram: str(r.telegram, 60),
