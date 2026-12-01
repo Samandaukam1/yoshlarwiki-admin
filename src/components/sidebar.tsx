@@ -23,7 +23,6 @@ import {
 import { useEffect, useState } from "react";
 
 import { Logo } from "./logo";
-import { InstagramIcon } from "./social-icons";
 import { ThemeToggle } from "./theme";
 import { signOut } from "@/app/login/actions";
 
@@ -32,7 +31,6 @@ const NAV = [
   { href: "/arizalar", label: "Arizalar", icon: Inbox },
   { href: "/nomzodlar", label: "Nomzodlar", icon: Users },
   { href: "/anketalar", label: "Anketalar", icon: ClipboardList },
-  { href: "/instagram", label: "Instagram", icon: InstagramIcon },
   { href: "/bot", label: "Telegram bot", icon: Bot },
   { href: "/sertifikatlar", label: "Sertifikatlar", icon: Award },
   { href: "/kategoriyalar", label: "Kategoriyalar", icon: FolderTree },
