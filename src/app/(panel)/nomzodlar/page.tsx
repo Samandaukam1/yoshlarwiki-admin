@@ -22,13 +22,10 @@ import { syncAnketaCandidates } from "@/lib/anketa-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { USER_SITE_URL } from "@/lib/config";
-import { getInstagramStatus } from "@/lib/instagram";
-import { sanitizeAnswers, normalizeUsername } from "@/lib/anketa";
 
 export const metadata: Metadata = { title: "Nomzodlar" };
 export const dynamic = "force-dynamic";
 
-// Collab (Instagramga joylash) bir necha soniya oladi.
 export const maxDuration = 60;
 
 const PER_PAGE = 50;
@@ -81,21 +78,6 @@ export default async function CandidatesPage(props: PageProps<"/nomzodlar">) {
   const siteUrl = USER_SITE_URL;
   const totalPages = Math.max(1, Math.ceil((count ?? 0) / PER_PAGE));
 
-  // Collab oynasida nomzodning Instagram niki oldindan yozilib turadi (anketadan).
-  const { data: anketaNicks } = ids.length
-    ? await createAdminClient()
-        .from("anketalar")
-        .select("candidate_id, answers, answers_fixed")
-        .in("candidate_id", ids)
-        .then((r) => r, () => ({ data: null }))
-    : { data: null };
-  const nicks = new Map<string, string>();
-  for (const row of anketaNicks ?? []) {
-    const nick = normalizeUsername(sanitizeAnswers(row.answers_fixed ?? row.answers).instagram);
-    if (row.candidate_id && nick) nicks.set(row.candidate_id, nick);
-  }
-  const instagram = await getInstagramStatus().catch(() => null);
-
   return (
     <>
       <PageHeader
@@ -130,7 +112,6 @@ export default async function CandidatesPage(props: PageProps<"/nomzodlar">) {
         <BulkPostTable
           siteUrl={siteUrl}
           writable={writable}
-          instagram={instagram?.connected ? { username: instagram.username } : null}
           rows={rows.map((item) => {
             const candidateStatus = item.status as CandidateStatus;
             return {
@@ -147,9 +128,6 @@ export default async function CandidatesPage(props: PageProps<"/nomzodlar">) {
               post_url: item.post_url,
               account_expires_at: expiry.get(item.id) ?? null,
               is_vip: item.is_vip,
-              instagram_nick: nicks.get(item.id) ?? null,
-              instagram_post_url: item.instagram_post_url ?? null,
-              instagram_collab: item.instagram_collab ?? null,
             } satisfies BulkRow;
           })}
         />

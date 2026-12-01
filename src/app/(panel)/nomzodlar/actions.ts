@@ -11,7 +11,6 @@ import { CANDIDATE_STATUSES, slugify, type CandidateStatus } from "@/lib/constan
 import type { CmsResult } from "./types";
 import { sendCandidatePost } from "@/lib/candidate-post";
 import { profileUrlFor } from "@/lib/anketa-server";
-import { publishCandidateToInstagram, type InstagramPostResult } from "@/lib/instagram";
 import { applyCandidatePhoto, createCandidatePhotoUploadUrl } from "@/lib/candidate-photo";
 
 /* ------------------------------------------------------------------ */
@@ -484,17 +483,4 @@ export async function setCandidateVip(id: string, vip: boolean): Promise<{ ok: b
       ? "VIP yoqildi: nomzod kabinetda oʻz dizaynini tanlay oladi."
       : "VIP oʻchirildi: profil oddiy dizaynda koʻrinadi.",
   };
-}
-
-/* ------------------------------------------------------------------ */
-/* Instagram: Collab — post Instagramga avtomatik joylanadi           */
-/* ------------------------------------------------------------------ */
-
-/** Nik bo'sh bo'lsa — collabsiz, faqat o'z sahifamizga joylanadi. */
-export async function instagramCollabAction(id: string, nick: string): Promise<InstagramPostResult> {
-  await guard();
-  const result = await publishCandidateToInstagram(id, nick);
-  revalidatePath("/nomzodlar");
-  revalidatePath(`/nomzodlar/${id}`);
-  return result;
 }

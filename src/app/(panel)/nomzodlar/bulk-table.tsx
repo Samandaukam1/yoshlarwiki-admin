@@ -7,7 +7,6 @@ import { CheckCheck, CircleCheck, CircleX, Crown, ExternalLink, KeyRound, Loader
 import { useMemo, useRef, useState } from "react";
 
 import { listPublishedCandidateIds, sendCandidatePostAction } from "./actions";
-import { CollabButton } from "./collab-button";
 import { Countdown } from "@/components/countdown";
 import { Badge, btn, MobileItem, MobileList, TableWrap, Td, Th, type Tone } from "@/components/ui";
 
@@ -26,10 +25,6 @@ export type BulkRow = {
   /** Saytga kirish hisobi muddati (hisob bo'lmasa — null). */
   account_expires_at: string | null;
   is_vip: boolean;
-  /** Anketadagi Instagram nik (Collab oynasida oldindan yoziladi). */
-  instagram_nick: string | null;
-  instagram_post_url: string | null;
-  instagram_collab: string | null;
 };
 
 type Progress = {
@@ -48,13 +43,10 @@ export function BulkPostTable({
   rows,
   siteUrl,
   writable,
-  instagram,
 }: {
   rows: BulkRow[];
   siteUrl: string;
   writable: boolean;
-  /** Ulangan Instagram akkaunt (ulanmagan bo'lsa — null). */
-  instagram: { username: string | null } | null;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -153,20 +145,6 @@ export function BulkPostTable({
     ) : (
       <span className="text-[12px] text-ink-3">—</span>
     );
-
-  // Oddiy funksiya (komponent emas) — qayta chizilganda oyna holati yo'qolmasin.
-  const collab = (row: BulkRow) =>
-    writable ? (
-      <CollabButton
-        id={row.id}
-        name={row.full_name}
-        defaultNick={row.instagram_nick}
-        postedUrl={row.instagram_post_url}
-        postedCollab={row.instagram_collab}
-        connected={!!instagram}
-        published={row.status === "published"}
-      />
-    ) : null;
 
   const pct = progress && progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
@@ -287,7 +265,6 @@ export function BulkPostTable({
                 </span>
               </Link>
               <span className="pr-3">
-                {collab(item)}
               </span>
             </MobileItem>
           ))}
@@ -315,7 +292,6 @@ export function BulkPostTable({
               <Th>Kategoriya</Th>
               <Th>Holat</Th>
               <Th>Post</Th>
-              <Th>Instagram</Th>
               <Th>Koʻrishlar</Th>
               <Th>Yangilangan</Th>
               <Th />
@@ -355,9 +331,6 @@ export function BulkPostTable({
                 </Td>
                 <Td>
                   <PostBadge row={item} />
-                </Td>
-                <Td>
-                  {collab(item)}
                 </Td>
                 <Td className="tabular-nums">{item.view_count}</Td>
                 <Td className="whitespace-nowrap">{item.updated_label}</Td>
