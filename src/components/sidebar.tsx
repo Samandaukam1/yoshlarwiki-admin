@@ -8,7 +8,6 @@ import {
   ClipboardList,
   ExternalLink,
   FolderTree,
-  Handshake,
   Image as ImageIcon,
   Inbox,
   Info,
@@ -24,15 +23,16 @@ import {
 import { useEffect, useState } from "react";
 
 import { Logo } from "./logo";
+import { InstagramIcon } from "./social-icons";
 import { ThemeToggle } from "./theme";
 import { signOut } from "@/app/login/actions";
 
 const NAV = [
   { href: "/", label: "Boshqaruv paneli", icon: LayoutDashboard, exact: true },
   { href: "/arizalar", label: "Arizalar", icon: Inbox },
-  { href: "/hamkorlar", label: "Hamkor", icon: Handshake },
   { href: "/nomzodlar", label: "Nomzodlar", icon: Users },
   { href: "/anketalar", label: "Anketalar", icon: ClipboardList },
+  { href: "/instagram", label: "Instagram", icon: InstagramIcon },
   { href: "/bot", label: "Telegram bot", icon: Bot },
   { href: "/sertifikatlar", label: "Sertifikatlar", icon: Award },
   { href: "/kategoriyalar", label: "Kategoriyalar", icon: FolderTree },
@@ -61,13 +61,11 @@ export function Sidebar({
   siteUrl,
   newApplications,
   newAnketalar = 0,
-  newPartnerApplications = 0,
 }: {
   user: { name: string; email: string; role: string };
   siteUrl: string;
   newApplications: number;
   newAnketalar?: number;
-  newPartnerApplications?: number;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -105,11 +103,6 @@ export function Sidebar({
             {item.href === "/arizalar" && newApplications > 0 ? (
               <span className="grid min-w-5 shrink-0 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-accent-fg">
                 {newApplications > 99 ? "99+" : newApplications}
-              </span>
-            ) : null}
-            {item.href === "/hamkorlar" && newPartnerApplications > 0 ? (
-              <span className="grid min-w-5 shrink-0 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-accent-fg">
-                {newPartnerApplications > 99 ? "99+" : newPartnerApplications}
               </span>
             ) : null}
             {item.href === "/anketalar" && newAnketalar > 0 ? (

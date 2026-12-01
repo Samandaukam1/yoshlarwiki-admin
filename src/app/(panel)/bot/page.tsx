@@ -88,9 +88,9 @@ export default async function BotPage(props: PageProps<"/bot">) {
       {stats ? (
         <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <StatCard icon={Users} label="Jami nomzodlar" value={stats.total} hint={`${stats.filling} tasi toʻldirmoqda`} href="/anketalar" />
-          <StatCard icon={CalendarDays} label="Bugungi nomzodlar" value={stats.today} href="/anketalar?davr=bugun" />
-          <StatCard icon={Inbox} label="Toʻlov kutilmoqda" value={stats.submitted} href="/anketalar?holat=yuborildi" />
-          <StatCard icon={Globe} label="Saytda eʼlon qilingan" value={stats.published} href="/anketalar?holat=nashr_etildi" />
+          <StatCard icon={CalendarDays} label="Bugungi nomzodlar" value={stats.today} href="/anketalar?holat=bugun" />
+          <StatCard icon={Inbox} label="Toʻlov kutilmoqda" value={stats.submitted} href="/anketalar" />
+          <StatCard icon={Globe} label="Saytda eʼlon qilingan" value={stats.published} href="/nomzodlar?status=published" />
         </div>
       ) : null}
 

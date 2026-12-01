@@ -1,15 +1,17 @@
 import "server-only";
 
 import { sanitizeAnswers, type AnketaAnswers } from "./anketa";
-import { profileUrlFor } from "./anketa-server";
+import { profileUrlFor, uniqueSlug } from "./anketa-server";
+import { slugify } from "./constants";
 import { sendCandidatePost } from "./candidate-post";
 import { createAdminClient } from "./supabase/admin";
 import { isVipTheme, type VipTheme } from "./vip-theme";
 
 /**
  * Nomzod kabineti: o'z profilini o'qish va saqlash.
- * Faqat ma'lumot maydonlari o'zgaradi — slug (havola), SEO, OpenGraph,
- * kategoriya, holat va boshqa admin maydonlariga tegilmaydi.
+ * Faqat ma'lumot maydonlari o'zgaradi — SEO, OpenGraph, kategoriya, holat va
+ * boshqa admin maydonlariga tegilmaydi. F.I.Sh o'zgarsa havola (slug) ham
+ * yangisiga almashadi, eski havola ochilmay qoladi.
  */
 
 export type KabinetEducation = { institution: string; degree: string; start_year: string; end_year: string };
@@ -263,11 +265,18 @@ export async function saveKabinet(
   const { data: candidate } = await db.from("candidates").select("*").eq("id", candidateId).maybeSingle();
   if (!candidate) return { ok: false, message: "Profil topilmadi." };
 
+  // Ism o'zgarsa — havola ham yangi ismdan (eski havola ochilmaydi).
+  const slug =
+    p.full_name !== candidate.full_name && slugify(p.full_name) !== candidate.slug
+      ? await uniqueSlug(db, p.full_name, candidateId)
+      : candidate.slug;
+
   const nullable = (v: string) => v || null;
   const { error } = await db
     .from("candidates")
     .update({
       full_name: p.full_name,
+      slug,
       title: nullable(p.title),
       intro: nullable(p.intro),
       about: nullable(p.about),
@@ -363,7 +372,10 @@ export async function saveKabinet(
     .eq("candidate_id", candidateId);
   for (const row of anketalar ?? []) {
     const merged = mergeIntoAnswers(sanitizeAnswers(row.answers_fixed ?? row.answers), p);
-    await db.from("anketalar").update({ answers_fixed: merged, full_name: p.full_name }).eq("id", row.id);
+    await db
+      .from("anketalar")
+      .update({ answers_fixed: merged, full_name: p.full_name, profile_url: profileUrlFor(slug) })
+      .eq("id", row.id);
   }
 
   // Telegram post: nashr etilgan bo'lsa — mavjud post yangilanadi (yo'q bo'lsa — yuboriladi).
@@ -380,7 +392,7 @@ export async function saveKabinet(
     }
   }
 
-  return { ok: true, message, slug: candidate.slug, postUrl };
+  return { ok: true, message, slug, postUrl };
 }
 
 /** VIP dizaynni tanlash — faqat VIP profillar uchun. */

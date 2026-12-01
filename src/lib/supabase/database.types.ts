@@ -1130,6 +1130,9 @@ export type Database = {
           profile_bg_url: string | null
           post_url: string | null
           post_image_url: string | null
+          instagram_post_url: string | null
+          instagram_posted_at: string | null
+          instagram_collab: string | null
           posted_at: string | null
           title: string | null
           updated_at: string
@@ -1177,6 +1180,9 @@ export type Database = {
           profile_bg_url?: string | null
           post_url?: string | null
           post_image_url?: string | null
+          instagram_post_url?: string | null
+          instagram_posted_at?: string | null
+          instagram_collab?: string | null
           posted_at?: string | null
           title?: string | null
           updated_at?: string
@@ -1224,6 +1230,9 @@ export type Database = {
           profile_bg_url?: string | null
           post_url?: string | null
           post_image_url?: string | null
+          instagram_post_url?: string | null
+          instagram_posted_at?: string | null
+          instagram_collab?: string | null
           posted_at?: string | null
           title?: string | null
           updated_at?: string
@@ -1394,6 +1403,54 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      instagram_settings: {
+        Row: {
+          id: number
+          app_id: string | null
+          app_secret: string | null
+          ig_user_id: string | null
+          username: string | null
+          page_id: string | null
+          page_name: string | null
+          access_token: string | null
+          user_token_expires_at: string | null
+          connected_at: string | null
+          last_error: string | null
+          last_checked_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          app_id?: string | null
+          app_secret?: string | null
+          ig_user_id?: string | null
+          username?: string | null
+          page_id?: string | null
+          page_name?: string | null
+          access_token?: string | null
+          user_token_expires_at?: string | null
+          connected_at?: string | null
+          last_error?: string | null
+          last_checked_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          app_id?: string | null
+          app_secret?: string | null
+          ig_user_id?: string | null
+          username?: string | null
+          page_id?: string | null
+          page_name?: string | null
+          access_token?: string | null
+          user_token_expires_at?: string | null
+          connected_at?: string | null
+          last_error?: string | null
+          last_checked_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
       }
       promocodes: {
         Row: {

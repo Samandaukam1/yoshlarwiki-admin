@@ -182,11 +182,37 @@ export function buildCaption(
   return compose(buildOfficialText(anketa, 40));
 }
 
+/** Instagram post ostidagi doimiy taklif (havola bosilmaydi — aktualga yo'naltiramiz). */
+export const INSTAGRAM_INVITE =
+  "YoshlarWiki ensiklopediyasiga qoʻshilmoqchi boʻlsangiz, aktualdagi «Ariza qoldirish» boʻlimiga kirib ariza qoldiring.";
+
+const INSTAGRAM_LIMIT = 2200; // Instagram izoh chegarasi (belgi)
+
+/**
+ * Instagram matni — Telegram post matnining o'zi, lekin oddiy matn
+ * (Instagramda qalin yozuv va havolalar ishlamaydi): F.I.Sh → "a'zosi" →
+ * rasmiy matn → ariza taklifi.
+ */
+export function buildInstagramCaption(anketa: Anketa, officialText?: string | null): string {
+  const a = sanitizeAnswers(anketa.answers_fixed ?? anketa.answers);
+  const name = (a.full_name || anketa.full_name).replace(/\s+/g, " ").trim();
+  const compose = (body: string) =>
+    [`${name}\nYoshlarWiki ensiklopediyasi aʼzosi`, body, INSTAGRAM_INVITE].filter(Boolean).join("\n\n");
+
+  for (let words = 130; words >= 40; words -= 5) {
+    const body =
+      officialText && wordCount(officialText) <= words ? officialText : buildOfficialText(anketa, words);
+    const text = compose(body);
+    if (text.length <= INSTAGRAM_LIMIT) return text;
+  }
+  return compose(buildOfficialText(anketa, 40)).slice(0, INSTAGRAM_LIMIT);
+}
+
 /**
  * Ixtiyoriy: ANTHROPIC_API_KEY bo'lsa — 2–3 gaplik rasmiy tavsif yozdiramiz.
  * Bo'lmasa yoki xato bo'lsa — nomzodning o'z tavsifi ishlatiladi.
  */
-async function writeOfficialIntro(anketa: Anketa): Promise<string | null> {
+export async function writeOfficialIntro(anketa: Anketa): Promise<string | null> {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return null;
   const a = sanitizeAnswers(anketa.answers_fixed ?? anketa.answers);

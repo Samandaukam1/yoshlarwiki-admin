@@ -7,6 +7,7 @@ import { CheckCheck, CircleCheck, CircleX, Crown, ExternalLink, KeyRound, Loader
 import { useMemo, useRef, useState } from "react";
 
 import { listPublishedCandidateIds, sendCandidatePostAction } from "./actions";
+import { CollabButton } from "./collab-button";
 import { Countdown } from "@/components/countdown";
 import { Badge, btn, MobileItem, MobileList, TableWrap, Td, Th, type Tone } from "@/components/ui";
 
@@ -25,6 +26,10 @@ export type BulkRow = {
   /** Saytga kirish hisobi muddati (hisob bo'lmasa — null). */
   account_expires_at: string | null;
   is_vip: boolean;
+  /** Anketadagi Instagram nik (Collab oynasida oldindan yoziladi). */
+  instagram_nick: string | null;
+  instagram_post_url: string | null;
+  instagram_collab: string | null;
 };
 
 type Progress = {
@@ -43,10 +48,13 @@ export function BulkPostTable({
   rows,
   siteUrl,
   writable,
+  instagram,
 }: {
   rows: BulkRow[];
   siteUrl: string;
   writable: boolean;
+  /** Ulangan Instagram akkaunt (ulanmagan bo'lsa — null). */
+  instagram: { username: string | null } | null;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -145,6 +153,20 @@ export function BulkPostTable({
     ) : (
       <span className="text-[12px] text-ink-3">—</span>
     );
+
+  // Oddiy funksiya (komponent emas) — qayta chizilganda oyna holati yo'qolmasin.
+  const collab = (row: BulkRow) =>
+    writable ? (
+      <CollabButton
+        id={row.id}
+        name={row.full_name}
+        defaultNick={row.instagram_nick}
+        postedUrl={row.instagram_post_url}
+        postedCollab={row.instagram_collab}
+        connected={!!instagram}
+        published={row.status === "published"}
+      />
+    ) : null;
 
   const pct = progress && progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
@@ -247,7 +269,7 @@ export function BulkPostTable({
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
                     <span className="truncate text-[14.5px] font-semibold text-ink">{item.full_name}</span>
-                    {item.is_vip ? <Crown className="size-3.5 shrink-0 text-[#c9a227]" aria-label="VIP" /> : null}
+                    {item.is_vip ? <VipPill /> : null}
                   </span>
                   <AccountTimer at={item.account_expires_at} />
                   <span className="mt-0.5 block truncate text-[12.5px] text-ink-3">
@@ -264,6 +286,9 @@ export function BulkPostTable({
                   </span>
                 </span>
               </Link>
+              <span className="pr-3">
+                {collab(item)}
+              </span>
             </MobileItem>
           ))}
         </MobileList>
@@ -290,6 +315,7 @@ export function BulkPostTable({
               <Th>Kategoriya</Th>
               <Th>Holat</Th>
               <Th>Post</Th>
+              <Th>Instagram</Th>
               <Th>Koʻrishlar</Th>
               <Th>Yangilangan</Th>
               <Th />
@@ -316,7 +342,7 @@ export function BulkPostTable({
                     <span className="min-w-0">
                       <span className="flex items-center gap-1.5">
                         <span className="truncate font-semibold text-ink">{item.full_name}</span>
-                    {item.is_vip ? <Crown className="size-3.5 shrink-0 text-[#c9a227]" aria-label="VIP" /> : null}
+                    {item.is_vip ? <VipPill /> : null}
                       </span>
                       <span className="block truncate text-[12px] text-ink-3">/{item.slug}</span>
                       <AccountTimer at={item.account_expires_at} />
@@ -329,6 +355,9 @@ export function BulkPostTable({
                 </Td>
                 <Td>
                   <PostBadge row={item} />
+                </Td>
+                <Td>
+                  {collab(item)}
                 </Td>
                 <Td className="tabular-nums">{item.view_count}</Td>
                 <Td className="whitespace-nowrap">{item.updated_label}</Td>
@@ -367,6 +396,18 @@ function AccountTimer({ at }: { at: string | null }) {
     >
       <KeyRound className="size-3" />
       <Countdown expiresAt={at} expiredLabel="Muzlatilgan" />
+    </span>
+  );
+}
+
+/** Ro'yxatdagi kichik VIP belgisi. */
+function VipPill() {
+  return (
+    <span
+      title="VIP profil"
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[linear-gradient(135deg,#fff1b8_0%,#f5c84c_45%,#c9a227_100%)] px-1.5 py-px text-[10px] font-extrabold tracking-[0.06em] text-[#3d2a00]"
+    >
+      <Crown className="size-2.5" strokeWidth={2.4} /> VIP
     </span>
   );
 }

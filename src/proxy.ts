@@ -5,15 +5,12 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 
 // /anketa — nomzodlar bir martalik havola orqali kiradi; /api/telegram, /api/ariza-bot — bot webhook'lari;
 // /api/kabinet — saytdagi nomzod kabineti (o'z sessiya tokeni bilan himoyalangan).
-// /hamkor/<slug> — hamkorning ommaviy ariza sahifasi, /api/hamkor-bot — hamkor boti webhook'i.
 const PUBLIC_PATHS = [
   "/login",
   "/auth",
   "/anketa",
-  "/hamkor",
   "/api/telegram",
   "/api/ariza-bot",
-  "/api/hamkor-bot",
   "/api/kabinet",
 ];
 

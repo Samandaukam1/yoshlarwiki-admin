@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft, Award, ExternalLink, Eye, Trash2 } from "lucide-react";
+import { ArrowLeft, Award, Crown, ExternalLink, Eye, Trash2 } from "lucide-react";
 
 import { CandidateEditForm, type CandidateFormValues } from "./edit-form";
 import {
@@ -111,6 +111,14 @@ export default async function EditCandidatePage(
           title={candidate.full_name}
           description={candidate.title ?? "Kasb koʻrsatilmagan"}
         >
+          {candidate.is_vip ? (
+            <span
+              title="VIP profil"
+              className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[linear-gradient(135deg,#fff1b8_0%,#f5c84c_45%,#c9a227_100%)] px-3 text-[12px] font-extrabold tracking-[0.06em] text-[#3d2a00] shadow-[0_2px_10px_rgba(201,162,39,0.45)]"
+            >
+              <Crown className="size-3.5" strokeWidth={2.2} /> VIP
+            </span>
+          ) : null}
           <Badge tone={CANDIDATE_STATUS_TONES[status] ?? "neutral"}>
             {CANDIDATE_STATUS_LABELS[status] ?? status}
           </Badge>

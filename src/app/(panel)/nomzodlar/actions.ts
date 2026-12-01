@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 
 import { canWrite, requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -9,6 +10,8 @@ import { createClient } from "@/lib/supabase/server";
 import { CANDIDATE_STATUSES, slugify, type CandidateStatus } from "@/lib/constants";
 import type { CmsResult } from "./types";
 import { sendCandidatePost } from "@/lib/candidate-post";
+import { profileUrlFor } from "@/lib/anketa-server";
+import { publishCandidateToInstagram, type InstagramPostResult } from "@/lib/instagram";
 import { applyCandidatePhoto, createCandidatePhotoUploadUrl } from "@/lib/candidate-photo";
 
 /* ------------------------------------------------------------------ */
@@ -55,6 +58,32 @@ async function uniqueSlug(
     n += 1;
     candidate = `${root}-${n}`;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Telegram postni avtomatik yangilash                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Profil o'zgargandan keyin: kanalda posti bo'lsa — o'sha post (rasm, matn,
+ * F.I.Sh dagi havola) joyida tahrirlanadi. Javob kutilmaydi: saqlash tez qaytadi,
+ * yangilash fonda bajariladi.
+ */
+async function refreshPostLater(id: string) {
+  const { data } = await createAdminClient()
+    .from("candidates")
+    .select("status, post_url")
+    .eq("id", id)
+    .maybeSingle();
+  if (!data?.post_url || data.status !== "published") return false;
+  after(async () => {
+    const res = await sendCandidatePost(id, { update: true }).catch((error: unknown) => ({
+      ok: false as const,
+      message: String(error),
+    }));
+    if (!res.ok) console.warn("[post] avtomatik yangilanmadi:", id, res.message);
+  });
+  return true;
 }
 
 /* ------------------------------------------------------------------ */
@@ -112,8 +141,11 @@ export async function saveCandidate(
   }
 
   const supabase = await createClient();
+  const { data: before } = await supabase.from("candidates").select("slug").eq("id", id).maybeSingle();
   const requestedSlug = text(formData, "slug") || fullName;
-  const slug = await uniqueSlug(supabase, requestedSlug, id);
+  // Slug o'zgarmagan bo'lsa — o'zi qoladi (raqamli qo'shimchasi bilan ham).
+  const slug =
+    before && slugify(requestedSlug) === before.slug ? before.slug : await uniqueSlug(supabase, requestedSlug, id);
 
   const keywords = text(formData, "keywords")
     .split(",")
@@ -156,9 +188,22 @@ export async function saveCandidate(
     return { status: "error", message: "Saqlashda xatolik yuz berdi." };
   }
 
+  // Havola o'zgargan bo'lsa — bog'langan anketadagi profil havolasi ham yangisiga.
+  // Eski havola saytda ochilmay qoladi (yo'naltirish yo'q).
+  const slugChanged = !!before && before.slug !== slug;
+  if (slugChanged) {
+    await createAdminClient().from("anketalar").update({ profile_url: profileUrlFor(slug) }).eq("candidate_id", id);
+  }
+
+  const postRefreshing = await refreshPostLater(id);
+
   revalidatePath(`/nomzodlar/${id}`);
   revalidatePath("/nomzodlar");
-  return { status: "success", message: `Saqlandi. Havola: /yoshlar/${slug}` };
+  const parts = [
+    slugChanged ? `Saqlandi. Yangi havola: /yoshlar/${slug} (eskisi endi ochilmaydi).` : `Saqlandi. Havola: /yoshlar/${slug}`,
+    postRefreshing ? "Telegram post bir necha soniyada avtomatik yangilanadi." : "",
+  ];
+  return { status: "success", message: parts.filter(Boolean).join(" ") };
 }
 
 /* ------------------------------------------------------------------ */
@@ -302,8 +347,12 @@ export async function addSectionItem(
     return { status: "error", message: "Qoʻshib boʻlmadi. Maydonlarni tekshiring." };
   }
 
+  const postRefreshing = await refreshPostLater(candidateId);
   revalidatePath(`/nomzodlar/${candidateId}`);
-  return { status: "success", message: "Qoʻshildi." };
+  return {
+    status: "success",
+    message: postRefreshing ? "Qoʻshildi. Telegram post ham yangilanadi." : "Qoʻshildi.",
+  };
 }
 
 /** Bo'limdagi yozuvni o'chiradi. */
@@ -318,6 +367,7 @@ export async function deleteSectionItem(formData: FormData) {
   const supabase = await createClient();
   await supabase.from(table).delete().eq("id", id);
 
+  await refreshPostLater(candidateId);
   revalidatePath(`/nomzodlar/${candidateId}`);
 }
 
@@ -434,4 +484,17 @@ export async function setCandidateVip(id: string, vip: boolean): Promise<{ ok: b
       ? "VIP yoqildi: nomzod kabinetda oʻz dizaynini tanlay oladi."
       : "VIP oʻchirildi: profil oddiy dizaynda koʻrinadi.",
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Instagram: Collab — post Instagramga avtomatik joylanadi           */
+/* ------------------------------------------------------------------ */
+
+/** Nik bo'sh bo'lsa — collabsiz, faqat o'z sahifamizga joylanadi. */
+export async function instagramCollabAction(id: string, nick: string): Promise<InstagramPostResult> {
+  await guard();
+  const result = await publishCandidateToInstagram(id, nick);
+  revalidatePath("/nomzodlar");
+  revalidatePath(`/nomzodlar/${id}`);
+  return result;
 }

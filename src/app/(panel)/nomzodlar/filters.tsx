@@ -25,6 +25,7 @@ export function CandidateFilters() {
 
   const push = (updates: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
+    next.delete("sahifa"); // filtr/qidiruv o'zgarsa — 1-sahifadan
     for (const [key, value] of Object.entries(updates)) {
       if (value) next.set(key, value);
       else next.delete(key);
@@ -57,7 +58,7 @@ export function CandidateFilters() {
           type="search"
           value={term}
           onChange={(event) => setTerm(event.target.value)}
-          placeholder="Ism yoki kasb boʻyicha qidirish…"
+          placeholder="F.I.Sh yoki kasb boʻyicha qidirish…"
           aria-label="Nomzodlar orasidan qidirish"
           className={`${inputClass} pl-11 pr-10`}
         />

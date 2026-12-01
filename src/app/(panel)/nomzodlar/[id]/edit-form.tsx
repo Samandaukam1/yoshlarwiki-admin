@@ -62,6 +62,8 @@ export function CandidateEditForm({
   const [state, formAction, pending] = useActionState(saveCandidate, idleCms);
   const [slug, setSlug] = useState(candidate.slug);
   const [fullName, setFullName] = useState(candidate.full_name);
+  // Slug qo'lda o'zgartirilmagan bo'lsa — ism o'zgarishi bilan havola ham yangilanadi.
+  const [slugTouched, setSlugTouched] = useState(false);
   const id = useId();
   const f = (name: string) => `${id}-${name}`;
 
@@ -112,7 +114,10 @@ export function CandidateEditForm({
               required
               disabled={disabled}
               value={fullName}
-              onChange={(event) => setFullName(event.target.value)}
+              onChange={(event) => {
+                setFullName(event.target.value);
+                if (!slugTouched) setSlug(slugify(event.target.value));
+              }}
               className={inputClass}
             />
           </Field>
@@ -120,14 +125,21 @@ export function CandidateEditForm({
           <Field
             label="Havola (slug)"
             htmlFor={f("slug")}
-            hint={`/yoshlar/${slug || slugify(fullName) || "…"}`}
+            hint={
+              (slug || slugify(fullName)) !== candidate.slug
+                ? `Yangi havola: /yoshlar/${slug || slugify(fullName) || "…"} — eski /yoshlar/${candidate.slug} ochilmay qoladi, Telegram postdagi havola ham yangilanadi.`
+                : `/yoshlar/${candidate.slug}`
+            }
           >
             <input
               id={f("slug")}
               name="slug"
               disabled={disabled}
               value={slug}
-              onChange={(event) => setSlug(event.target.value)}
+              onChange={(event) => {
+                setSlugTouched(true);
+                setSlug(event.target.value);
+              }}
               className={inputClass}
             />
           </Field>

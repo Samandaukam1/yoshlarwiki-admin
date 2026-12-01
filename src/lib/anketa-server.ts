@@ -142,11 +142,13 @@ export function profileUrlFor(slug: string): string {
 /* Nomzod profili (qoralama → chop etish)                             */
 /* ------------------------------------------------------------------ */
 
-async function uniqueSlug(db: Db, base: string): Promise<string> {
+export async function uniqueSlug(db: Db, base: string, ignoreId?: string): Promise<string> {
   const root = slugify(base) || "nomzod";
   let slug = root;
   for (let n = 2; n < 200; n += 1) {
-    const { data } = await db.from("candidates").select("id").eq("slug", slug).maybeSingle();
+    let query = db.from("candidates").select("id").eq("slug", slug);
+    if (ignoreId) query = query.neq("id", ignoreId);
+    const { data } = await query.maybeSingle();
     if (!data) return slug;
     slug = `${root}-${n}`;
   }

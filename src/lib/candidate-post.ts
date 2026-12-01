@@ -1,6 +1,6 @@
 import "server-only";
 
-import { emptyAnswers, type AnketaAnswers } from "./anketa";
+import { emptyAnswers, sanitizeAnswers, type AnketaAnswers } from "./anketa";
 import { profileUrlFor, type Anketa } from "./anketa-server";
 import { postToChannel } from "./channel-post";
 import { createAdminClient } from "./supabase/admin";
@@ -16,35 +16,30 @@ import { createAdminClient } from "./supabase/admin";
 
 type Db = ReturnType<typeof createAdminClient>;
 
-async function anketaForCandidate(db: Db, id: string) {
+/**
+ * Post uchun anketa ko'rinishidagi obyekt.
+ *
+ * ASOSIY MANBA — NOMZOD PROFILI (barcha tahrirlar Nomzodlar bo'limida qilinadi):
+ * ism, tug'ilgan sana/joy, faoliyat, haqida, ta'lim, tajriba, yutuqlar, loyihalar
+ * va rasm profildan olinadi. Nomzod anketa orqali kelgan bo'lsa — anketadagi
+ * qo'shimcha maydonlar (jins, ijtimoiy tarmoqlar va h.k.) saqlanadi, post
+ * havolasi va Storage yo'li ham o'sha anketaniki bo'ladi.
+ */
+export async function anketaForCandidate(db: Db, id: string) {
   const { data: candidate } = await db.from("candidates").select("*").eq("id", id).maybeSingle();
   if (!candidate) return { error: "Nomzod topilmadi." } as const;
   if (candidate.status !== "published") return { error: "Profil saytda nashr etilmagan." } as const;
   if (!candidate.portrait_url) return { error: "Profil rasmi yoʻq." } as const;
 
-  const { data: linked } = await db
-    .from("anketalar")
-    .select("*")
-    .eq("candidate_id", id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (linked?.photo_url) {
-    // Profildagi rasm va post havolasi asosiy — anketadagidan farq qilsa, profilnikini olamiz.
-    const samePhoto = linked.photo_url === candidate.portrait_url;
-    const anketa = {
-      ...linked,
-      photo_url: candidate.portrait_url,
-      photo_white_url: samePhoto ? linked.photo_white_url : null,
-      post_url: candidate.post_url ?? linked.post_url,
-      post_image_url: candidate.post_image_url ?? linked.post_image_url,
-    } as Anketa;
-    return { candidate, anketa, real: true } as const;
-  }
-
-  const [{ data: education }, { data: experience }, { data: achievements }, { data: projects }, region] =
+  const [{ data: linked }, { data: education }, { data: experience }, { data: achievements }, { data: projects }, region] =
     await Promise.all([
+      db
+        .from("anketalar")
+        .select("*")
+        .eq("candidate_id", id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
       db.from("candidate_education").select("*").eq("candidate_id", id).order("sort_order"),
       db.from("candidate_experience").select("*").eq("candidate_id", id).order("sort_order"),
       db.from("candidate_achievements").select("*").eq("candidate_id", id).order("sort_order"),
@@ -54,8 +49,13 @@ async function anketaForCandidate(db: Db, id: string) {
         : Promise.resolve({ data: null }),
     ]);
 
+  const base: AnketaAnswers = linked
+    ? sanitizeAnswers(linked.answers_fixed ?? linked.answers)
+    : emptyAnswers(candidate.full_name);
+
   const a: AnketaAnswers = {
-    ...emptyAnswers(candidate.full_name),
+    ...base,
+    full_name: candidate.full_name,
     birth_date: candidate.birth_date ?? "",
     birth_place: candidate.birth_place || region.data?.name || "",
     activity: candidate.title || candidate.activity_field || "",
@@ -70,8 +70,38 @@ async function anketaForCandidate(db: Db, id: string) {
     achievements: (achievements ?? []).map((x) => ({ title: x.title, year: x.year ? String(x.year) : "" })),
     projects: (projects ?? []).map((x) => ({ title: x.title, url: x.url ?? "", description: x.description ?? "" })),
   };
+  // Profilda to'ldirilgan bo'lim endi "ma'lumot yo'q" emas.
+  a.skipped = base.skipped.filter((key) => {
+    if (key === "achievements") return !a.achievements.length;
+    if (key === "experience") return !a.experience.length;
+    if (key === "projects") return !a.projects.length;
+    if (key === "study") return !a.study_place.trim();
+    if (key === "activity") return !a.activity.trim();
+    if (key === "about") return !a.about.trim();
+    if (key === "birth") return !a.birth_date && !a.birth_place.trim();
+    return true;
+  });
 
+  const profileUrl = profileUrlFor(candidate.slug);
   const now = new Date().toISOString();
+
+  if (linked) {
+    // Rasm profilnikidan; fonsiz nusxa faqat o'sha rasmning o'zi bo'lsa ishlatiladi.
+    const samePhoto = linked.photo_url === candidate.portrait_url;
+    const anketa = {
+      ...linked,
+      full_name: candidate.full_name,
+      answers: a,
+      answers_fixed: a,
+      photo_url: candidate.portrait_url,
+      photo_white_url: samePhoto ? linked.photo_white_url : null,
+      post_url: candidate.post_url ?? linked.post_url,
+      post_image_url: candidate.post_image_url ?? linked.post_image_url,
+      profile_url: profileUrl,
+    } as Anketa;
+    return { candidate, anketa, real: true } as const;
+  }
+
   const synthetic = {
     id: candidate.id, // Storage yo'li: anketa/<nomzod id>/post-….png
     full_name: candidate.full_name,
@@ -85,7 +115,7 @@ async function anketaForCandidate(db: Db, id: string) {
     photo_white_url: null,
     post_url: candidate.post_url,
     post_image_url: candidate.post_image_url,
-    profile_url: profileUrlFor(candidate.slug),
+    profile_url: profileUrl,
     candidate_id: candidate.id,
     current_step: 0,
     expires_at: now,
@@ -123,7 +153,11 @@ export async function sendCandidatePost(
   if (real) {
     await db
       .from("anketalar")
-      .update({ post_url: post.url, post_image_url: post.imageUrl ?? anketa.post_image_url })
+      .update({
+        post_url: post.url,
+        post_image_url: post.imageUrl ?? anketa.post_image_url,
+        profile_url: profileUrl,
+      })
       .eq("id", anketa.id);
   }
 

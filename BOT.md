@@ -77,11 +77,3 @@ Muddati oʻtgan havolalar **avtomatik** oʻchiriladi: SQL fayl pg_cron orqali ha
   va **Monospace** (JetBrains Mono) shriftda ochiladi.
 - Kabinet hisobi muddati tugasa — hisob avtomatik muzlaydi va profil **o'zi odatiy dizaynga qaytadi**
   (sayt `vip_until` ni tekshiradi; sahifa keshi tufayli ko'pi bilan ~5 daqiqada).
-
-## Hamkor bo'limi (Admin panel → Hamkor)
-Avval `supabase/yoshlarwiki 2.0.sql` ni qayta **Run** qiling (yoki faqat `supabase/migrations/20261129210000_hamkor.sql`).
-
-Uchta yorliq:
-1. **Bot** — @BotFather'da alohida bot yarating → token + username → **Botni ulash**. «Kimlar boshqaradi»: ism + **Telegram ID** + qaysi arizalarni ko'radi (barcha hamkorlar yoki faqat bitta hamkor). Botda: 🆕 Yangi arizalar, 📋 Jami arizalar, 📊 Statistika. Yangi ariza tushsa — darhol xabar keladi.
-2. **Hamkorlar** — F.I.Sh yoziladi, havola avtomatik: `yoshlarwiki.uz/hamkor/sanjar` (ism band bo'lsa `sanjar-2`). Nusxalash, ochish, to'xtatish, o'chirish (hamkor o'chirilsa — undan kelgan barcha arizalar ham o'chadi).
-3. **Arizalar** — hamkor havolalaridan kelgan arizalar CRM: hamkor/status/jins/yosh/sana filtrlari, «Arizalarni tozalash» (filtrda hamkor tanlansa — faqat o'shaniki), status, ichki izoh, tarix, nomzodga aylantirish, o'chirish. Asosiy «Arizalar»ga aralashmaydi.

@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { GenderIcon } from "@/components/gender-icon";
 
 import {
@@ -12,13 +10,8 @@ import {
   Td,
   Th,
 } from "@/components/ui";
-import {
-  ANKETA_STATUS_LABELS,
-  ANKETA_STATUS_TONES,
-  PAYMENT_LABELS,
-  PAYMENT_TONES,
-  STEPS,
-} from "@/lib/anketa";
+import { ANKETA_STATUS_LABELS, ANKETA_STATUS_TONES, STEPS } from "@/lib/anketa";
+import { DeleteAnketaButton } from "./delete-button";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Row = Database["public"]["Tables"]["anketalar"]["Row"];
@@ -50,25 +43,22 @@ function stepLabel(row: Row) {
   return `${row.current_step + 1}/${STEPS.length}`;
 }
 
-export function AnketaTable({ rows }: { rows: Row[] }) {
+/** Statik ro'yxat: anketa ochilmaydi, faqat o'chirish mumkin (nomzod profili qoladi). */
+export function AnketaTable({ rows, writable }: { rows: Row[]; writable: boolean }) {
   return (
     <>
       <MobileList>
         {rows.map((row) => (
           <MobileItem key={row.id}>
-            <Link href={`/anketalar/${row.id}`} className="block">
-              <span className="flex items-center gap-2">
-                <GenderDot gender={row.gender} />
-                <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">{row.full_name}</span>
-              </span>
-              <span className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <StatusBadge row={row} />
-                {row.payment_status !== "yoq" ? (
-                  <Badge tone={PAYMENT_TONES[row.payment_status]}>{PAYMENT_LABELS[row.payment_status]}</Badge>
-                ) : null}
-                <span className="ml-auto text-[12px] text-ink-3">{formatDateTime(row.created_at)}</span>
-              </span>
-            </Link>
+            <span className="flex items-center gap-2">
+              <GenderDot gender={row.gender} />
+              <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">{row.full_name}</span>
+              {writable ? <DeleteAnketaButton id={row.id} name={row.full_name} /> : null}
+            </span>
+            <span className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <StatusBadge row={row} />
+              <span className="ml-auto text-[12px] text-ink-3">{formatDateTime(row.created_at)}</span>
+            </span>
           </MobileItem>
         ))}
       </MobileList>
@@ -79,30 +69,32 @@ export function AnketaTable({ rows }: { rows: Row[] }) {
             <tr>
               <Th>Nomzod</Th>
               <Th>Holat</Th>
-              <Th>Toʻlov</Th>
               <Th>Bosqich</Th>
               <Th>Oxirgi faollik</Th>
               <Th>Yaratilgan</Th>
+              {writable ? <Th className="w-px" /> : null}
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.id} className="hover:bg-surface-hover">
+              <tr key={row.id}>
                 <Td>
-                  <Link href={`/anketalar/${row.id}`} className="flex items-center gap-2.5 font-semibold text-ink hover:text-accent-text">
+                  <span className="flex items-center gap-2.5 font-semibold text-ink">
                     <GenderDot gender={row.gender} />
                     {row.full_name}
-                  </Link>
+                  </span>
                 </Td>
                 <Td>
                   <StatusBadge row={row} />
                 </Td>
-                <Td>
-                  <Badge tone={PAYMENT_TONES[row.payment_status]}>{PAYMENT_LABELS[row.payment_status]}</Badge>
-                </Td>
                 <Td className="tabular-nums">{stepLabel(row)}</Td>
                 <Td>{formatDateTime(row.last_activity_at)}</Td>
                 <Td>{formatDateTime(row.created_at)}</Td>
+                {writable ? (
+                  <Td className="text-right">
+                    <DeleteAnketaButton id={row.id} name={row.full_name} />
+                  </Td>
+                ) : null}
               </tr>
             ))}
           </tbody>

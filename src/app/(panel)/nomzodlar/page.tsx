@@ -9,6 +9,8 @@ import {
   EmptyState,
   formatDateTime,
   PageHeader,
+  Pagination,
+  pageParam,
 } from "@/components/ui";
 import { canWrite, requireAdmin } from "@/lib/auth";
 import {
@@ -20,9 +22,16 @@ import { syncAnketaCandidates } from "@/lib/anketa-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { USER_SITE_URL } from "@/lib/config";
+import { getInstagramStatus } from "@/lib/instagram";
+import { sanitizeAnswers, normalizeUsername } from "@/lib/anketa";
 
 export const metadata: Metadata = { title: "Nomzodlar" };
 export const dynamic = "force-dynamic";
+
+// Collab (Instagramga joylash) bir necha soniya oladi.
+export const maxDuration = 60;
+
+const PER_PAGE = 50;
 
 export default async function CandidatesPage(props: PageProps<"/nomzodlar">) {
   const admin = await requireAdmin();
@@ -36,8 +45,10 @@ export default async function CandidatesPage(props: PageProps<"/nomzodlar">) {
 
   const status = str("status");
   const term = str("q");
-  // Yuborilgan anketalar profili hali yo'q bo'lsa — Nomzodlarga qo'shiladi (anketalar o'z joyida qoladi).
-  if (writable) await syncAnketaCandidates().catch(() => 0);
+  const page = pageParam(searchParams.sahifa);
+  // Anketa to'ldirganlarning HAMMASI Nomzodlarda bo'ladi: profili hali yo'qlari shu yerda qo'shiladi
+  // (anketalar o'z joyida qoladi).
+  if (writable) await syncAnketaCandidates(500).catch(() => 0);
 
   const supabase = await createClient();
 
@@ -47,7 +58,7 @@ export default async function CandidatesPage(props: PageProps<"/nomzodlar">) {
       count: "exact",
     })
     .order("updated_at", { ascending: false })
-    .limit(60);
+    .range((page - 1) * PER_PAGE, page * PER_PAGE - 1);
 
   if (status) query = query.eq("status", status as CandidateStatus);
   if (term) {
@@ -68,6 +79,22 @@ export default async function CandidatesPage(props: PageProps<"/nomzodlar">) {
     : { data: null };
   const expiry = new Map((accounts ?? []).map((a) => [a.candidate_id, a.expires_at]));
   const siteUrl = USER_SITE_URL;
+  const totalPages = Math.max(1, Math.ceil((count ?? 0) / PER_PAGE));
+
+  // Collab oynasida nomzodning Instagram niki oldindan yozilib turadi (anketadan).
+  const { data: anketaNicks } = ids.length
+    ? await createAdminClient()
+        .from("anketalar")
+        .select("candidate_id, answers, answers_fixed")
+        .in("candidate_id", ids)
+        .then((r) => r, () => ({ data: null }))
+    : { data: null };
+  const nicks = new Map<string, string>();
+  for (const row of anketaNicks ?? []) {
+    const nick = normalizeUsername(sanitizeAnswers(row.answers_fixed ?? row.answers).instagram);
+    if (row.candidate_id && nick) nicks.set(row.candidate_id, nick);
+  }
+  const instagram = await getInstagramStatus().catch(() => null);
 
   return (
     <>
@@ -103,6 +130,7 @@ export default async function CandidatesPage(props: PageProps<"/nomzodlar">) {
         <BulkPostTable
           siteUrl={siteUrl}
           writable={writable}
+          instagram={instagram?.connected ? { username: instagram.username } : null}
           rows={rows.map((item) => {
             const candidateStatus = item.status as CandidateStatus;
             return {
@@ -119,10 +147,20 @@ export default async function CandidatesPage(props: PageProps<"/nomzodlar">) {
               post_url: item.post_url,
               account_expires_at: expiry.get(item.id) ?? null,
               is_vip: item.is_vip,
+              instagram_nick: nicks.get(item.id) ?? null,
+              instagram_post_url: item.instagram_post_url ?? null,
+              instagram_collab: item.instagram_collab ?? null,
             } satisfies BulkRow;
           })}
         />
       )}
+
+      <Pagination
+        basePath="/nomzodlar"
+        params={{ status, q: term }}
+        page={page}
+        totalPages={totalPages}
+      />
     </>
   );
 }

@@ -342,6 +342,85 @@ export function Td({
 }
 
 /* ------------------------------------------------------------------ */
+/* Sahifalash: ‹ 1 2 3 … 9 ›                                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * `?sahifa=N` bilan ishlaydi; boshqa query parametrlari (filtr, qidiruv) saqlanadi.
+ * `page` — 1 dan boshlanadi.
+ */
+export function Pagination({
+  basePath,
+  params,
+  page,
+  totalPages,
+}: {
+  basePath: string;
+  params: Record<string, string | undefined>;
+  page: number;
+  totalPages: number;
+}) {
+  if (totalPages <= 1) return null;
+
+  const href = (n: number) => {
+    const q = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) if (value && key !== "sahifa") q.set(key, value);
+    if (n > 1) q.set("sahifa", String(n));
+    const s = q.toString();
+    return s ? `${basePath}?${s}` : basePath;
+  };
+
+  // 1 … (page-2 … page+2) … oxirgi
+  const pages: (number | "…")[] = [];
+  for (let n = 1; n <= totalPages; n++) {
+    if (n === 1 || n === totalPages || Math.abs(n - page) <= 2) pages.push(n);
+    else if (pages[pages.length - 1] !== "…") pages.push("…");
+  }
+
+  const cell =
+    "inline-grid h-9 min-w-9 place-items-center rounded-[10px] border px-2.5 text-[13px] font-medium tabular-nums transition-colors";
+  const idle = "border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink";
+  const off = "pointer-events-none border-line bg-surface text-ink-3 opacity-50";
+
+  return (
+    <nav aria-label="Sahifalar" className="mt-6 flex flex-wrap items-center justify-center gap-1.5">
+      <Link href={href(page - 1)} aria-label="Oldingi sahifa" className={`${cell} ${page <= 1 ? off : idle}`}>
+        ‹
+      </Link>
+      {pages.map((n, i) =>
+        n === "…" ? (
+          <span key={`gap-${i}`} className="px-1 text-ink-3">
+            …
+          </span>
+        ) : (
+          <Link
+            key={n}
+            href={href(n)}
+            aria-current={n === page ? "page" : undefined}
+            className={`${cell} ${n === page ? "border-accent bg-accent-soft font-semibold text-accent-soft-fg" : idle}`}
+          >
+            {n}
+          </Link>
+        ),
+      )}
+      <Link
+        href={href(page + 1)}
+        aria-label="Keyingi sahifa"
+        className={`${cell} ${page >= totalPages ? off : idle}`}
+      >
+        ›
+      </Link>
+    </nav>
+  );
+}
+
+/** `?sahifa=` qiymatini xavfsiz o'qiydi (1 dan kichik bo'lmaydi). */
+export function pageParam(value: string | string[] | undefined): number {
+  const n = Number(typeof value === "string" ? value : "1");
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
+}
+
+/* ------------------------------------------------------------------ */
 /* Sanani formatlash                                                  */
 /* ------------------------------------------------------------------ */
 
