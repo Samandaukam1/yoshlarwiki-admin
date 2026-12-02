@@ -74,8 +74,8 @@ export function CandidateEditForm({
       {/* Saqlash paneli */}
       <div className="sticky top-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface/95 px-4 py-3 backdrop-blur">
         <div className="min-w-0 text-[13px]">
-          {state.status === "error" ? (
-            <span role="alert" className="flex items-center gap-2 text-danger">
+          {state.status === "error" || state.status === "warning" ? (
+            <span role="alert" className={`flex items-center gap-2 ${state.status === "warning" ? "text-amber-500" : "text-danger"}`}>
               <TriangleAlert className="size-4 shrink-0" strokeWidth={2} />
               {state.message}
             </span>

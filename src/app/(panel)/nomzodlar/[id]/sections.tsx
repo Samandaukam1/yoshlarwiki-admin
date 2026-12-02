@@ -21,7 +21,7 @@ import {
 
 function Feedback({ status, message }: { status: string; message: string }) {
   if (status === "idle" || !message) return null;
-  const error = status === "error";
+  const error = status === "error" || status === "warning";
   return (
     <p
       role={error ? "alert" : "status"}
