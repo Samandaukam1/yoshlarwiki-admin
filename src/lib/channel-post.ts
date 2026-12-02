@@ -1,7 +1,6 @@
 import "server-only";
 
 import { sanitizeAnswers } from "./anketa";
-import type { AnketaSeo } from "./anketa-polish";
 import type { Anketa } from "./anketa-server";
 import { renderPostImage } from "./post-image";
 import { createAdminClient } from "./supabase/admin";
@@ -25,17 +24,9 @@ function postLink(channel: string, messageId: number, username?: string): string
   return `https://t.me/c/${channel.replace(/^-100/, "")}/${messageId}`;
 }
 
-function clip(text: string, max: number) {
-  const t = text.replace(/\s+/g, " ").trim();
-  if (t.length <= max) return t;
-  const cut = t.slice(0, max - 1);
-  const space = cut.lastIndexOf(" ");
-  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[,.;:\s]+$/, "")}…`;
-}
-
 const VISIBLE_LIMIT = 1024; // Telegram rasm osti matni chegarasi
 
-const visibleLength = (html: string) =>
+export const visibleLength = (html: string) =>
   html.replace(/<[^>]+>/g, "").replace(/&(amp|lt|gt|quot);/g, "x").length;
 
 const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
@@ -65,8 +56,8 @@ const FIRST_PERSON = /(^|\s)(men|mening|meni|menga|mendan)(\s|[,.!?]|$)|[a-zʻʼ
 export function buildOfficialText(anketa: Anketa, maxWords = 130): string {
   const a = sanitizeAnswers(anketa.answers_fixed ?? anketa.answers);
   const name = a.full_name || anketa.full_name;
-  const parts = name.split(/\s+/);
-  const firstName = parts[1] || parts[0];
+
+
   const s: string[] = [];
 
   // Tug'ilgan sana va joy
@@ -82,8 +73,8 @@ export function buildOfficialText(anketa: Anketa, maxWords = 130): string {
   if (a.study_place) {
     s.push(
       a.study_direction
-        ? `U ${locative(a.study_place)} «${a.study_direction}» yoʻnalishi boʻyicha taʼlim olgan.`
-        : `U ${locative(a.study_place)} taʼlim olgan.`,
+        ? `Taʼlim: ${a.study_place}, ${a.study_direction}.`
+        : `Taʼlim: ${a.study_place}.`,
     );
   }
 
@@ -118,12 +109,12 @@ export function buildOfficialText(anketa: Anketa, maxWords = 130): string {
   if (proj.length) {
     s.push(
       proj.length === 1
-        ? `Shuningdek, u «${proj[0].title}» loyihasi muallifi hisoblanadi.`
-        : `Shuningdek, u ${proj.map((x) => `«${x.title}»`).join(", ")} loyihalarini amalga oshirgan.`,
+        ? `Loyiha: ${proj[0].title}.`
+        : `Loyihalar: ${proj.map((x) => x.title).join(", ")}.`,
     );
   }
 
-  const closing = `YoshlarWiki jamoasi ${firstName}ga kelgusi faoliyatida yangi marralar va muvaffaqiyatlar tilaydi.`;
+  const closing = "";
 
   // O'zi haqidagi gaplarni faoliyatdan keyin, so'z chegarasigacha qo'shamiz.
   const insertAt = Math.min(s.length, a.activity ? s.findIndex((x) => x.startsWith("Hozirda")) + 1 : s.length);
@@ -139,7 +130,7 @@ export function buildOfficialText(anketa: Anketa, maxWords = 130): string {
 
   // Juda uzun bo'lsa — oxiridagi bo'limlarni qisqartiramiz.
   const all = [...base.slice(0, insertAt), ...extra, ...base.slice(insertAt)];
-  while (wordCount([...all, closing].join(" ")) > maxWords && all.length > 1) all.pop();
+  while (wordCount([...all, closing].join(" ")) > maxWords && all.length > 0) all.pop();
   text = [...all, closing].join(" ");
 
   return text;
@@ -154,6 +145,7 @@ export function buildCaption(
   profileUrl: string,
   links: { instagram?: string | null; telegram?: string | null; apply?: string | null },
   officialText?: string | null,
+  manual = false,
 ): string {
   const a = sanitizeAnswers(anketa.answers_fixed ?? anketa.answers);
   const name = a.full_name || anketa.full_name;
@@ -172,14 +164,16 @@ export function buildCaption(
 
   const compose = (body: string) => [head, e(body), invite, footer].filter(Boolean).join("\n\n");
 
-  // Telegram chegarasiga sig'guncha so'z sonini kamaytiramiz.
-  for (let words = 130; words >= 40; words -= 5) {
-    const body =
-      officialText && wordCount(officialText) <= words ? officialText : buildOfficialText(anketa, words);
-    const html = compose(body);
+  if (manual) {
+    const html = compose(officialText ?? "");
+    if (visibleLength(html) > VISIBLE_LIMIT) throw new Error("Post matni Telegram’ning 1024 belgilik rasm izohi limitidan oshdi. Matnni qisqartiring.");
+    return html;
+  }
+  for (let words = 130; words >= 0; words -= 5) {
+    const html = compose(buildOfficialText(anketa, words));
     if (visibleLength(html) <= VISIBLE_LIMIT) return html;
   }
-  return compose(buildOfficialText(anketa, 40));
+  throw new Error("Post sarlavhasi va havolalar Telegram limitidan oshdi.");
 }
 
 /** Instagram post ostidagi doimiy taklif (havola bosilmaydi — aktualga yo'naltiramiz). */
@@ -306,12 +300,23 @@ export async function postToChannel(
   const fallbackPhoto = anketa.photo_white_url || anketa.photo_url;
   if (!image && !fallbackPhoto) return { ok: false, message: "Rasm yoʻq." };
 
-  const caption = buildCaption(
+  const { data: savedCaption, error: captionError } = anketa.candidate_id
+    ? await createAdminClient().from("site_settings").select("value").eq("key", `telegram_caption_${anketa.candidate_id}`).maybeSingle()
+    : { data: null, error: null };
+  if (captionError) return { ok: false, message: "Saqlangan post matnini yuklab boʻlmadi." };
+  const customText = typeof savedCaption?.value === "string" ? savedCaption.value : null;
+  let caption: string;
+  try {
+    caption = buildCaption(
     anketa,
     profileUrl,
     { instagram: settings.instagram_url, telegram: settings.telegram_url, apply: settings.apply_url },
-    await writeOfficialIntro(anketa),
+    customText,
+    customText !== null,
   );
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "Post matni tayyorlanmadi." };
+  }
   const token = settings.bot_token;
   const file = image ? { field: "photo", filename: "post.png", data: image.data, type: "image/png" } : null;
 

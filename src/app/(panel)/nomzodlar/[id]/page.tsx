@@ -13,6 +13,10 @@ import {
   SocialSection,
   StatusControls,
 } from "./sections";
+import { anketaForCandidate } from "@/lib/candidate-post";
+import { buildOfficialText } from "@/lib/channel-post";
+import { TelegramText } from "./telegram-text";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { CandidatePhotoPost } from "./photo-post";
 import { deleteCandidate } from "../actions";
 import { Badge, btn, Card, CardTitle, PageHeader } from "@/components/ui";
@@ -70,6 +74,12 @@ export default async function EditCandidatePage(
     .limit(1)
     .maybeSingle();
 
+  const { data: caption } = await createAdminClient().from("site_settings").select("value").eq("key", `telegram_caption_${id}`).maybeSingle();
+  let initialCaption = typeof caption?.value === "string" ? caption.value : "";
+  if (!initialCaption && candidate.status === "published" && candidate.portrait_url) {
+    const source = await anketaForCandidate(createAdminClient(), id);
+    if (!("error" in source)) initialCaption = buildOfficialText(source.anketa);
+  }
   const writable = canWrite(admin);
   const status = candidate.status as CandidateStatus;
   const siteUrl = USER_SITE_URL;
@@ -169,6 +179,8 @@ export default async function EditCandidatePage(
               Qoralama va arxiv profillar ommaga yopiq.
             </p>
           </Card>
+
+          <TelegramText id={id} initial={initialCaption} disabled={!writable} />
 
           <CandidatePhotoPost
             candidateId={id}

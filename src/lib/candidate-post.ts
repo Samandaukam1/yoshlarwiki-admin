@@ -58,7 +58,7 @@ export async function anketaForCandidate(db: Db, id: string) {
     full_name: candidate.full_name,
     birth_date: candidate.birth_date ?? "",
     birth_place: candidate.birth_place || region.data?.name || "",
-    activity: candidate.title || candidate.activity_field || "",
+    activity: candidate.activity_field || (/…|\.\.\./.test(candidate.title ?? "") ? base.activity : candidate.title) || base.activity || "",
     about: candidate.about || candidate.intro || "",
     study_place: education?.[0]?.institution ?? "",
     study_direction: education?.[0]?.degree || candidate.direction || candidate.specialization || "",
