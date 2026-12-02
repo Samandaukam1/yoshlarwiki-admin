@@ -1,3 +1,4 @@
+import { studyText } from "./anketa";
 /**
  * Telegram post rasmi (shablon) uchun matnlar: F.I.Sh, taʼlim, yutuq.
  *
@@ -294,15 +295,8 @@ export function postSentences(a: AnketaAnswers): string[] {
 
   if (a.activity.trim()) out.push(sentence(a.activity, 80));
 
-  const place = a.study_place.trim() ? shortInstitution(a.study_place) : "";
-  const direction = a.study_direction.trim() ? shortDirection(a.study_direction) : "";
-  if (place && direction && norm(place) !== norm(direction)) {
-    out.push(sentence(`${place.replace(/[.,;]+$/, "")}da «${direction}» yoʻnalishida taʼlim olgan`));
-  } else if (place) {
-    out.push(sentence(`${place.replace(/[.,;]+$/, "")}da taʼlim olgan`));
-  } else if (direction) {
-    out.push(sentence(`${direction} yoʻnalishida taʼlim olgan`));
-  }
+  const education = studyText(a);
+  if (education) out.push(education);
 
   const achievement = achievementLine(a);
   if (achievement) out.push(sentence(achievement));

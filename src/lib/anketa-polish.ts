@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { AnketaAnswers } from "./anketa";
-import { fixTypos } from "./uz-typos";
+import { fixTypos, type DictionaryRules } from "./uz-typos";
 
 /* ================================================================== */
 /* 1. Qoidaga asoslangan imlo tuzatish (har doim ishlaydi)            */
@@ -97,7 +97,7 @@ function keepCase(original: string, replacement: string) {
 }
 
 /** Bitta matnni tozalaydi: apostroflar, bo'shliqlar, tinish belgilari, bosh harflar. */
-export function fixUzbekText(input: string, options: { typos?: boolean } = {}): string {
+export function fixUzbekText(input: string, options: { typos?: boolean; dictionary?: DictionaryRules } = {}): string {
   if (!input) return "";
   let s = input.replace(/\r\n?/g, "\n");
 
@@ -117,6 +117,10 @@ export function fixUzbekText(input: string, options: { typos?: boolean } = {}): 
   s = s.replace(/[A-Za-zʻʼ']+/g, (word) => {
     const key = word.toLowerCase().replace(/[ʻʼ]/g, "'");
     const plain = key.replace(/'/g, "");
+    const normalized = word.toLowerCase();
+    if (options.dictionary?.words.includes(normalized)) return word;
+    const custom = options.dictionary?.corrections[normalized];
+    if (custom) return keepCase(word, custom);
     const hit = DICTIONARY[key] ?? DICTIONARY[plain];
     if (!hit) return word;
     // Atoqli otlar va brendlar har doim katta harf bilan
@@ -125,7 +129,7 @@ export function fixUzbekText(input: string, options: { typos?: boolean } = {}): 
   });
 
   // Harflari almashgan / xato yozilgan so'zlar (lug'at asosida)
-  if (options.typos !== false) s = fixTypos(s);
+  if (options.typos !== false) s = fixTypos(s, options.dictionary);
 
   // Bo'shliq va tinish belgilari
   s = s
@@ -174,14 +178,15 @@ function fixUrl(url: string): string {
 }
 
 /** Barcha javoblarni qoidalar asosida tuzatadi. */
-export function polishRuleBased(a: AnketaAnswers): AnketaAnswers {
-  const line = (s: string) => fixUzbekText(s).replace(/\n+/g, " ");
+export function polishRuleBased(a: AnketaAnswers, dictionary?: DictionaryRules): AnketaAnswers {
+  const clean = (s: string) => fixUzbekText(s, { dictionary });
+  const line = (s: string) => clean(s).replace(/\n+/g, " ");
   return {
     ...a,
     full_name: fixName(a.full_name),
     birth_place: line(a.birth_place),
     activity: line(a.activity).replace(/\.$/, ""),
-    about: fixUzbekText(a.about),
+    about: clean(a.about),
     study_place: line(a.study_place),
     study_direction: line(a.study_direction),
     experience: a.experience
@@ -189,7 +194,7 @@ export function polishRuleBased(a: AnketaAnswers): AnketaAnswers {
       .map((x) => ({
         year: x.year.trim(),
         title: line(x.title),
-        description: fixUzbekText(x.description),
+        description: clean(x.description),
       })),
     achievements: a.achievements
       .filter((x) => x.title.trim())
@@ -199,12 +204,12 @@ export function polishRuleBased(a: AnketaAnswers): AnketaAnswers {
       .map((x) => ({
         title: line(x.title),
         url: fixUrl(x.url),
-        description: fixUzbekText(x.description),
+        description: clean(x.description),
       })),
     socials: a.socials
       .filter((x) => x.url.trim())
       .map((x) => ({ platform: x.platform, url: fixUrl(x.url) })),
-    extra: fixUzbekText(a.extra),
+    extra: clean(a.extra),
   };
 }
 
@@ -345,11 +350,12 @@ function pickString(value: unknown, fallback: string, max = 4000) {
  */
 export async function polishAnketa(
   original: AnketaAnswers,
+  dictionary?: DictionaryRules,
 ): Promise<{ answers: AnketaAnswers; seo: AnketaSeo; engine: "ai" | "rules" }> {
-  const fixed = polishRuleBased(original);
+  const fixed = polishRuleBased(original, dictionary);
   const seo = buildSeo(fixed);
 
-  const ai = await polishWithAi(fixed);
+  const ai = dictionary && (dictionary.words.length || Object.keys(dictionary.corrections).length) ? null : await polishWithAi(fixed);
   if (!ai?.answers) return { answers: fixed, seo, engine: "rules" };
 
   const x = ai.answers;

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Award,
+  BookOpen,
   Bot,
   ClipboardList,
   ExternalLink,
@@ -40,6 +41,7 @@ const NAV = [
   { href: "/seo", label: "SEO", icon: Search },
   { href: "/portrait-prompt", label: "Nomzod rasmi prompti", icon: Sparkles },
   { href: "/biz-haqimizda", label: "Biz haqimizda", icon: Info },
+  { href: "/lugat", label: "Lugʻat", icon: BookOpen },
   { href: "/sozlamalar", label: "Sozlamalar", icon: Settings },
 ];
 

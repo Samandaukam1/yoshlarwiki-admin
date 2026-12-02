@@ -1,6 +1,7 @@
 "use server";
 
 import { normalizePhone, normalizeUsername, sanitizeAnswers, STEPS } from "@/lib/anketa";
+import { getDictionary } from "@/lib/dictionary";
 import { polishAnketa } from "@/lib/anketa-polish";
 import { askPayment } from "@/lib/anketa-publish";
 import { ensureCandidateForAnketa, loadActiveLink } from "@/lib/anketa-server";
@@ -120,7 +121,10 @@ export async function submitAnketa(token: string, raw: unknown): Promise<Ok> {
 
   const { data: category } = await createAdminClient().from("categories").select("id").eq("id", answers.category_id).eq("is_active", true).maybeSingle();
   if (!category) return { ok: false, message: "Kategoriyalardan bittasini tanlang." };
-  const polished = await polishAnketa(answers);
+  if (answers.study_place.trim() && !answers.skipped.includes("study") && !answers.study_status) return {ok:false,message:"Taʼlim holatini tanlang: hozir oʻqiyapsizmi yoki tugatgansizmi?"};
+  let dictionary;
+  try { dictionary = await getDictionary(); } catch { return {ok:false,message:"Imlo lugʻatini yuklab boʻlmadi. Qayta yuborib koʻring."}; }
+  const polished = await polishAnketa(answers, dictionary);
   polished.answers.category_id = answers.category_id;
   const db = createAdminClient();
 

@@ -61,6 +61,7 @@ export async function anketaForCandidate(db: Db, id: string) {
     activity: candidate.activity_field || (/…|\.\.\./.test(candidate.title ?? "") ? base.activity : candidate.title) || base.activity || "",
     about: candidate.about || candidate.intro || "",
     study_place: education?.[0]?.institution ?? "",
+    study_status: (education?.[0]?.study_status === "studying" || education?.[0]?.study_status === "graduated" ? education[0].study_status : "") || (education?.[0]?.is_current ? "studying" : education?.[0]?.end_year ? "graduated" : ""),
     study_direction: education?.[0]?.degree || candidate.direction || candidate.specialization || "",
     experience: (experience ?? []).map((x) => ({
       year: x.year_label === "—" ? "" : x.year_label,

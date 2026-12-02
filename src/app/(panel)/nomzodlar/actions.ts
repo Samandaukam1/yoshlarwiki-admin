@@ -310,7 +310,8 @@ export async function addSectionItem(
       level: nullable(formData, "level"),
       start_year: number(formData, "start_year"),
       end_year: number(formData, "end_year"),
-      is_current: formData.get("is_current") === "on",
+      study_status: ["studying", "graduated"].includes(text(formData, "study_status")) ? text(formData, "study_status") : null,
+      is_current: text(formData, "study_status") === "studying",
     };
   } else if (table === "candidate_experience") {
     const title = text(formData, "title");
@@ -497,4 +498,17 @@ export async function setCandidateVip(id: string, vip: boolean): Promise<{ ok: b
       ? "VIP yoqildi: nomzod kabinetda oʻz dizaynini tanlay oladi."
       : "VIP oʻchirildi: profil oddiy dizaynda koʻrinadi.",
   };
+}
+
+export async function setEducationStatus(_prev: CmsResult, fd: FormData): Promise<CmsResult> {
+  const admin = await requireAdmin();
+  if (!canWrite(admin)) return {status:"error",message:"Sizda ruxsat yoʻq."};
+  const id = text(fd,"candidate_id"), educationId = text(fd,"education_id"), status = text(fd,"study_status");
+  if (!["", "studying", "graduated"].includes(status)) return {status:"error",message:"Taʼlim holatini tanlang."};
+  const db = createAdminClient();
+  const {data,error} = await db.from("candidate_education").update({study_status:status || null,is_current:status === "studying"}).eq("id",educationId).eq("candidate_id",id).select("id").maybeSingle();
+  if(error || !data) return {status:"error",message:"Taʼlim holati saqlanmadi."};
+  revalidatePath(`/nomzodlar/${id}`);
+  const post = await refreshTelegramPost(id);
+  return {status:post && !post.ok ? "warning" : "success",message:`Taʼlim holati saqlandi. ${post?.message || ""}`};
 }

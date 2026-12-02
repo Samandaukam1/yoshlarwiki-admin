@@ -125,48 +125,7 @@ async function loadPortrait(url: string) {
  * Bo'lmasa yoki natija mos kelmasa — qoidalar asosidagi gaplar.
  */
 async function writeSentences(a: AnketaAnswers): Promise<string[]> {
-  const fallback = postSentences(a);
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return fallback;
-  try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({
-        model: process.env.ANTHROPIC_MODEL || "claude-haiku-5-5",
-        max_tokens: 400,
-        system:
-          "Siz ensiklopediya muharririsiz. Berilgan maʼlumotlar asosida oʻzbek tilida (lotin, oʻ/gʻ uchun ʻ belgisi) shaxs haqida 3 yoki 4 ta QISQA gap yozing: har biri 5–12 soʻz, uchinchi shaxsda, rasmiy uslubda, faqat berilgan faktlar. Shaxs ismini yozmang (u alohida yoziladi). Roʻyxat belgisi, emoji, qavs yoʻq. Jami 300 belgidan oshmasin. Har bir gap alohida qatorda. Faqat gaplarni qaytaring.",
-        messages: [
-          {
-            role: "user",
-            content: JSON.stringify({
-              faoliyat: a.activity,
-              haqida: a.about,
-              tugilgan_joy: a.birth_place,
-              talim: [a.study_place, a.study_direction].filter(Boolean).join(", "),
-              tajriba: a.experience.map((x) => x.title),
-              yutuqlar: a.skipped.includes("achievements") ? [] : a.achievements.map((x) => x.title),
-              loyihalar: a.projects.map((x) => x.title),
-            }),
-          },
-        ],
-      }),
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!res.ok) return fallback;
-    const data = (await res.json()) as { content?: { type: string; text?: string }[] };
-    const text = data.content?.find((c) => c.type === "text")?.text?.trim() ?? "";
-    const lines = text
-      .split(/\n+/)
-      .map((l) => l.replace(/^[\s\-–—•*\d.)]+/, "").trim())
-      .filter(Boolean);
-    const total = lines.join(" ").length;
-    if (lines.length < 2 || lines.length > 4 || total > 340 || /[{}<>]/.test(text)) return fallback;
-    return lines;
-  } catch {
-    return fallback;
-  }
+  return postSentences(a);
 }
 
 export type PostTexts = { name: FittedText; body: FittedText };

@@ -208,6 +208,8 @@ async function insertCandidateDetails(db: Db, id: string, a: AnketaAnswers) {
       db.from("candidate_education").insert({
         candidate_id: id,
         institution: a.study_place,
+        study_status: a.study_status || null,
+        is_current: a.study_status === "studying",
         degree: a.study_direction || null,
         sort_order: 0,
       }),

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { sanitizeAnswers } from "./anketa";
+import { sanitizeAnswers, studyText } from "./anketa";
 import type { Anketa } from "./anketa-server";
 import { renderPostImage } from "./post-image";
 import { createAdminClient } from "./supabase/admin";
@@ -71,11 +71,7 @@ export function buildOfficialText(anketa: Anketa, maxWords = 130): string {
 
   // Ta'lim
   if (a.study_place) {
-    s.push(
-      a.study_direction
-        ? `Taʼlim: ${a.study_place}, ${a.study_direction}.`
-        : `Taʼlim: ${a.study_place}.`,
-    );
+    s.push(studyText(a));
   }
 
   // Hozirgi faoliyat

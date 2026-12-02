@@ -62,6 +62,7 @@ export type AnketaAnswers = {
   about: string;
   study_place: string;
   study_direction: string;
+  study_status: "" | "studying" | "graduated";
   experience: ExperienceItem[];
   achievements: AchievementItem[];
   projects: ProjectItem[];
@@ -83,6 +84,7 @@ export function emptyAnswers(fullName = ""): AnketaAnswers {
     about: "",
     study_place: "",
     study_direction: "",
+    study_status: "",
     experience: [],
     achievements: [],
     projects: [],
@@ -166,6 +168,7 @@ export function sanitizeAnswers(raw: unknown): AnketaAnswers {
     about: str(r.about, LIMITS.long),
     study_place: str(r.study_place, LIMITS.short),
     study_direction: str(r.study_direction, LIMITS.short),
+    study_status: r.study_status === "studying" || r.study_status === "graduated" ? r.study_status : "",
     experience: list(r.experience, (row) => ({
       year: str(row.year, 40),
       title: str(row.title, LIMITS.short),
@@ -224,7 +227,7 @@ export function stepFilled(key: StepKey, a: AnketaAnswers): boolean {
     case "about":
       return a.about.trim().length >= 20;
     case "study":
-      return !!a.study_place.trim();
+      return !!a.study_place.trim() && !!a.study_status;
     case "experience":
       return a.experience.some((x) => x.title.trim());
     case "achievements":
@@ -280,3 +283,11 @@ export const GENDER_CLASS: Record<"ayol" | "erkak", string> = {
   erkak: "yw-boy",
   ayol: "yw-girl",
 };
+
+export function studyText(a: AnketaAnswers): string {
+  const place = a.study_place.trim();
+  const direction = a.study_direction.trim();
+  if (!place && !direction) return "";
+  if (!a.study_status) return `Taʼlim: ${[place, direction].filter(Boolean).join(", ")}.`;
+  return `${place ? `${place}da ` : ""}${direction ? `«${direction}» yoʻnalishi boʻyicha ` : ""}taʼlim ${a.study_status === "studying" ? "olmoqda" : "olgan"}.`;
+}

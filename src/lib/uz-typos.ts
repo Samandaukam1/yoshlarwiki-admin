@@ -31,7 +31,7 @@ kitob kitobi maqola maqolalar maqolasi ilmiy tadqiqot tadqiqotchi tadqiqotlar ix
 innovatsiya innovatsion texnologiya texnologiyalar texnologiyalari axborot raqamli sunʼiy intellekt
 robototexnika matematika matematik fizika kimyo biologiya tarix geografiya informatika ingliz nemis koreys
 xitoy fransuz tili tillari bilaman sport sportchi futbol kurash shaxmat shaxmatchi musiqa musiqachi sanʼat
-rassom aktyor qoʻshiqchi yozuvchi shoir bloger blogger kontent ijtimoiy tarmoq tarmoqlar tarmogʻi
+rassom aktyor qoʻshiqchi yozuvchi shoir shoira bloger blogger kontent ijtimoiy tarmoq tarmoqlar tarmogʻi
 hozirda paytda birinchi ikkinchi uchinchi oʻrinni egallagan egalladim qoʻlga kiritgan kiritdim
 tamomlaganman tamomlagan tamomlayapman oʻqiyman oʻqiydi oʻqimoqdaman oʻqiyapman ishlayman ishlaydi
 ishlaganman ishlagan ishlayapman tugʻilganman tugʻilgan qatnashganman qatnashgan qatnashdim yaratganman
@@ -120,9 +120,13 @@ function correctWord(word: string): string | null {
  * Matndagi harf xatolarini tuzatadi. Havolalar va @username'lar tegilmaydi
  * (chaqiruvchi ularni oldindan himoyalaydi).
  */
-export function fixTypos(text: string): string {
+export type DictionaryRules = { words: string[]; corrections: Record<string, string> };
+export function fixTypos(text: string, rules?: DictionaryRules): string {
   return text.replace(/[A-Za-zʻʼ]+/g, (token, offset: number, whole: string) => {
     const lower = token.toLowerCase();
+    if (rules && [...rules.words, ...Object.values(rules.corrections)].some((word) => word.toLowerCase() === lower)) return token;
+    const replacement = rules?.corrections[lower];
+    if (replacement) return token[0] !== token[0].toLowerCase() ? replacement[0].toUpperCase() + replacement.slice(1) : replacement;
     if ([...lower].length < 5) return token;
 
     const isCapital = token[0] !== token[0].toLowerCase();

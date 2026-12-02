@@ -5,6 +5,7 @@ import { useActionState } from "react";
 
 import {
   addSectionItem,
+  setEducationStatus,
   deleteSectionItem,
   setCandidateCategories,
   setCandidateStatus,
@@ -191,6 +192,7 @@ type EducationRow = {
   start_year: number | null;
   end_year: number | null;
   is_current: boolean;
+  study_status?: string | null;
 };
 
 export function EducationSection({
@@ -223,6 +225,7 @@ export function EducationSection({
                     .join(" · ")}
                 </p>
               </div>
+              <EducationStatusForm item={item} candidateId={candidateId} disabled={disabled} />
               <DeleteButton
                 table="candidate_education"
                 id={item.id}
@@ -282,15 +285,7 @@ export function EducationSection({
           aria-label="Tugagan yil"
           className={inputClass}
         />
-        <label className="flex items-center gap-2.5 text-[13px] text-ink sm:col-span-2">
-          <input
-            type="checkbox"
-            name="is_current"
-            disabled={disabled}
-            className="size-4 accent-[var(--yw-accent)]"
-          />
-          Hozir oʻqimoqda
-        </label>
+        <StudyStatusSelect disabled={disabled} />
         <div className="sm:col-span-2">
           <AddButton pending={pending} label="Taʼlim qoʻshish" />
           <Feedback status={state.status} message={state.message} />
@@ -625,4 +620,13 @@ export function SocialSection({
       </form>
     </Card>
   );
+}
+
+function StudyStatusSelect({value = "", disabled = false}: {value?: string | null; disabled?: boolean}) {
+ return <select name="study_status" defaultValue={value || ""} disabled={disabled} aria-label="Taʼlim holati" className={inputClass}>
+ <option value="">Holati nomaʼlum</option><option value="studying">Hozir oʻqimoqda</option><option value="graduated">Oʻqishni tugatgan</option></select>;
+}
+function EducationStatusForm({item, candidateId, disabled}: {item:{id:string;study_status?:string|null;is_current:boolean;end_year:number|null};candidateId:string;disabled:boolean}) {
+ const [state,action,pending] = useActionState(setEducationStatus,idleCms);
+ return <form action={action} className="space-y-2"><input type="hidden" name="candidate_id" value={candidateId}/><input type="hidden" name="education_id" value={item.id}/><StudyStatusSelect value={item.study_status || (item.is_current ? "studying" : item.end_year ? "graduated" : "")} disabled={disabled || pending}/><button className={btn("secondary")} disabled={disabled || pending}>Saqlash</button><Feedback status={state.status} message={state.message}/></form>;
 }

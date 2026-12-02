@@ -399,6 +399,13 @@ function StepBody({
     case "study":
       return (
         <div className="grid gap-4">
+          <Labeled label="Taʼlim holati">
+            <select value={a.study_status} onChange={(e) => update("study_status", e.target.value as AnketaAnswers["study_status"], "study")} className={inputClass}>
+              <option value="">Tanlang</option>
+              <option value="studying">Hozir oʻqiyapman</option>
+              <option value="graduated">Oʻqishni tugatganman</option>
+            </select>
+          </Labeled>
           <Labeled label="Oʻqish joyi">
             <input
               value={a.study_place}

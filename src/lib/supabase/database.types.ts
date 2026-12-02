@@ -857,6 +857,7 @@ export type Database = {
           end_year: number | null
           id: string
           institution: string
+          study_status: string | null
           is_current: boolean
           level: Database["public"]["Enums"]["education_level"] | null
           sort_order: number
@@ -869,6 +870,7 @@ export type Database = {
           end_year?: number | null
           id?: string
           institution: string
+          study_status?: string | null
           is_current?: boolean
           level?: Database["public"]["Enums"]["education_level"] | null
           sort_order?: number
@@ -881,6 +883,7 @@ export type Database = {
           end_year?: number | null
           id?: string
           institution?: string
+          study_status?: string | null
           is_current?: boolean
           level?: Database["public"]["Enums"]["education_level"] | null
           sort_order?: number
