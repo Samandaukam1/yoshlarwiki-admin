@@ -13,9 +13,6 @@ import {
   SocialSection,
   StatusControls,
 } from "./sections";
-import { AccountCard } from "./account-card";
-import { VipCard } from "./vip-card";
-import { isVipTheme } from "@/lib/vip-theme";
 import { CandidatePhotoPost } from "./photo-post";
 import { deleteCandidate } from "../actions";
 import { Badge, btn, Card, CardTitle, PageHeader } from "@/components/ui";
@@ -25,8 +22,6 @@ import {
   CANDIDATE_STATUS_TONES,
   type CandidateStatus,
 } from "@/lib/constants";
-import { decryptPassword } from "@/lib/candidate-account";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { USER_SITE_URL } from "@/lib/config";
 
@@ -74,23 +69,6 @@ export default async function EditCandidatePage(
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-
-  // Saytga kirish hisobi (jadval faqat server kalitida o'qiladi).
-  const { data: accountRow } = await createAdminClient()
-    .from("candidate_accounts")
-    .select("*")
-    .eq("candidate_id", id)
-    .maybeSingle()
-    .then((r) => r, () => ({ data: null }));
-  const account = accountRow
-    ? {
-        login: accountRow.login,
-        password: decryptPassword(accountRow.password_enc),
-        createdAt: accountRow.created_at,
-        expiresAt: accountRow.expires_at,
-        lastLoginAt: accountRow.last_login_at,
-      }
-    : null;
 
   const writable = canWrite(admin);
   const status = candidate.status as CandidateStatus;
@@ -191,21 +169,6 @@ export default async function EditCandidatePage(
               Qoralama va arxiv profillar ommaga yopiq.
             </p>
           </Card>
-
-          <VipCard
-            candidateId={id}
-            initial={candidate.is_vip}
-            theme={isVipTheme(candidate.vip_theme) ? candidate.vip_theme : "default"}
-            disabled={!writable}
-          />
-
-          <AccountCard
-            candidateId={id}
-            candidateName={candidate.full_name}
-            loginUrl={`${siteUrl}/kirish`}
-            initial={account}
-            disabled={!writable}
-          />
 
           <CandidatePhotoPost
             candidateId={id}

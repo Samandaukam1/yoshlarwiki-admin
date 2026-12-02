@@ -477,6 +477,7 @@ export async function setCandidateVip(id: string, vip: boolean): Promise<{ ok: b
   if (error) return { ok: false, message: "Saqlab boʻlmadi. SQL faylni qayta ishga tushiring." };
   revalidatePath(`/nomzodlar/${id}`);
   revalidatePath("/nomzodlar");
+  revalidatePath("/hisob");
   return {
     ok: true,
     message: vip

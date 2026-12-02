@@ -59,6 +59,7 @@ async function syncVipUntil(candidateId: string, until: string | null) {
 }
 
 function refresh(candidateId: string) {
+  revalidatePath("/hisob");
   revalidatePath(`/nomzodlar/${candidateId}`);
   revalidatePath("/nomzodlar");
 }
