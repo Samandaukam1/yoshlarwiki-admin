@@ -273,11 +273,6 @@ async function preparePostImage(anketa: Anketa): Promise<{ data: Buffer; url: st
     const { error } = await db.storage.from(BUCKET).upload(path, data, { contentType: "image/png", upsert: true });
     if (error) throw error;
 
-    // Eski post rasmini o'chiramiz.
-    const marker = `/object/public/${BUCKET}/`;
-    const old = anketa.post_image_url?.split(marker)[1];
-    if (old && old !== path) await db.storage.from(BUCKET).remove([decodeURIComponent(old)]);
-
     return { data, url: db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl };
   } catch (error) {
     console.error("[post] shablon rasmi yaratilmadi", error);
@@ -290,7 +285,7 @@ export type PostResult = { ok: true; url: string; imageUrl: string | null } | { 
 /**
  * Kanalga post: shablon rasmi + rasmiy matn.
  * `update: true` bo'lsa — mavjud post (rasm va matn) tahrirlanadi, havola o'zgarmaydi.
- * Tahrirlab bo'lmasa (post o'chirilgan / kanal almashgan) — yangi post yuboriladi.
+ * Tahrirlash xatosi chaqiruvchiga qaytariladi.
  */
 export async function postToChannel(
   anketa: Anketa,
@@ -301,6 +296,11 @@ export async function postToChannel(
   if (!settings?.bot_token || !settings.connected_at) return { ok: false, message: "Bot ulanmagan." };
   const channel = settings.channel ? normalizeChannel(settings.channel) : "";
   if (!channel) return { ok: false, message: "Telegram kanal kiritilmagan." };
+
+  const existing = options.update ? parsePostUrl(anketa.post_url) : null;
+  if (options.update && !existing) {
+    return { ok: false, message: "Eski Telegram post havolasi topilmadi. Post yangilanmadi." };
+  }
 
   const image = await preparePostImage(anketa);
   const fallbackPhoto = anketa.photo_white_url || anketa.photo_url;
@@ -316,15 +316,14 @@ export async function postToChannel(
   const file = image ? { field: "photo", filename: "post.png", data: image.data, type: "image/png" } : null;
 
   /* Mavjud postni tahrirlash */
-  const existing = options.update ? parsePostUrl(anketa.post_url) : null;
-  if (existing && existing.chat.toLowerCase() === channel.toLowerCase()) {
+  if (existing) {
     const media = { type: "photo", media: file ? "attach://photo" : fallbackPhoto, caption, parse_mode: "HTML" };
     const params = { chat_id: existing.chat, message_id: existing.messageId, media };
     const edited = file ? await tgUpload(token, "editMessageMedia", params, file) : await tg(token, "editMessageMedia", params);
     if (edited.ok || /not modified/i.test(edited.description ?? "")) {
       return { ok: true, url: anketa.post_url!, imageUrl: image?.url ?? anketa.post_image_url };
     }
-    console.warn("[post] tahrirlanmadi, yangi post yuboriladi:", edited.description);
+    return { ok: false, message: `Eski post yangilanmadi: ${edited.description ?? "Telegram xatosi"}` };
   }
 
   /* Yangi post */

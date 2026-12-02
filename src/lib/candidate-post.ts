@@ -140,7 +140,7 @@ export async function sendCandidatePost(
 
   const { candidate, anketa, real } = found;
   const profileUrl = profileUrlFor(candidate.slug);
-  const post = await postToChannel(anketa, profileUrl, { update: options.update && !!anketa.post_url });
+  const post = await postToChannel(anketa, profileUrl, { update: options.update });
   if (!post.ok) return { ok: false, message: post.message };
 
   const now = new Date().toISOString();
