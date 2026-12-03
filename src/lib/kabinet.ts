@@ -3,6 +3,7 @@ import "server-only";
 import { sanitizeAnswers, type AnketaAnswers } from "./anketa";
 import { profileUrlFor, uniqueSlug } from "./anketa-server";
 import { slugify } from "./constants";
+import { readablePostError } from "./post-errors";
 import { sendCandidatePost } from "./candidate-post";
 import { createAdminClient } from "./supabase/admin";
 import { isVipTheme, type VipTheme } from "./vip-theme";
@@ -257,7 +258,7 @@ function mergeIntoAnswers(prev: AnketaAnswers, p: KabinetProfile): AnketaAnswers
 export async function saveKabinet(
   candidateId: string,
   raw: unknown,
-): Promise<{ ok: boolean; message: string; slug?: string; postUrl?: string | null }> {
+): Promise<{ ok: boolean; message: string; warning?: boolean; slug?: string; postUrl?: string | null }> {
   const p = sanitizeProfile(raw);
   if (p.full_name.length < 3) return { ok: false, message: "F.I.Sh ni toʻliq yozing." };
 
@@ -293,13 +294,15 @@ export async function saveKabinet(
     .eq("id", candidateId);
   if (error) return { ok: false, message: "Saqlab boʻlmadi. Qayta urinib koʻring." };
 
-  await Promise.all([
+  const deletions = await Promise.all([
     db.from("candidate_education").delete().eq("candidate_id", candidateId),
     db.from("candidate_experience").delete().eq("candidate_id", candidateId),
     db.from("candidate_achievements").delete().eq("candidate_id", candidateId),
     db.from("candidate_projects").delete().eq("candidate_id", candidateId),
     db.from("candidate_social_links").delete().eq("candidate_id", candidateId),
   ]);
+
+  if (deletions.some(result=>result.error)) return {ok:false,message:"Asosiy profil saqlandi, ammo eski boʻlimlarni yangilashda xato yuz berdi. Qayta saqlang."};
 
   const jobs: PromiseLike<unknown>[] = [];
   if (p.education.length) {
@@ -363,7 +366,8 @@ export async function saveKabinet(
       ),
     );
   }
-  await Promise.all(jobs);
+  const changes = await Promise.all(jobs);
+  if (changes.some(result => !!(result as {error?:unknown}).error)) return {ok:false,message:"Profilning ayrim maʼlumotlari saqlandi, ammo boʻlimlarni toʻliq saqlab boʻlmadi. Telegram posti yangilanmadi. Maʼlumotlarni tekshirib qayta saqlang."};
 
   // Bog'langan anketa ham yangilanadi (post matni va admin paneldagi anketa shu ma'lumotda bo'ladi).
   const { data: anketalar } = await db
@@ -378,21 +382,19 @@ export async function saveKabinet(
       .eq("id", row.id);
   }
 
-  // Telegram post: nashr etilgan bo'lsa — mavjud post yangilanadi (yo'q bo'lsa — yuboriladi).
   let message = "Saqlandi. Profilingiz yangilandi.";
+  let warning = false;
   let postUrl: string | null = candidate.post_url;
   if (candidate.status === "published" && candidate.portrait_url) {
-    const post = await sendCandidatePost(candidateId, { update: true });
-    if (post.ok) {
-      postUrl = post.url;
-      message = "Saqlandi: profil va Telegram post yangilandi.";
-    } else {
-      console.warn("[kabinet] post yangilanmadi:", post.message);
-      message = "Saqlandi. Profilingiz yangilandi (Telegram post keyinroq yangilanadi).";
+    try {
+      const post = await sendCandidatePost(candidateId, { update: true });
+      if (post.ok) {postUrl=post.url;message="Saqlandi: profil va Telegram’dagi eski post rasmi va matni yangilandi.";}
+      else {warning=true;message=`Profil saqlandi. ${readablePostError(post.message)} Qayta saqlab urinib koʻring yoki adminga murojaat qiling.`;}
+    } catch {
+      warning=true;message="Profil saqlandi, ammo Telegram bilan ulanishda xato yuz berdi. Eski post yangilangani tasdiqlanmadi. Qayta saqlab urinib koʻring yoki adminga murojaat qiling.";
     }
   }
-
-  return { ok: true, message, slug, postUrl };
+  return { ok: true, message, warning, slug, postUrl };
 }
 
 /** VIP dizaynni tanlash — faqat VIP profillar uchun. */

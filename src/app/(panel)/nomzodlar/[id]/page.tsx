@@ -5,6 +5,7 @@ import { ArrowLeft, Award, Crown, ExternalLink, Eye, Trash2 } from "lucide-react
 
 import { CandidateEditForm, type CandidateFormValues } from "./edit-form";
 import {
+  SectionFeedbackProvider,
   AchievementsSection,
   CategoryPicker,
   EducationSection,
@@ -85,7 +86,7 @@ export default async function EditCandidatePage(
   const siteUrl = USER_SITE_URL;
 
   return (
-    <>
+    <SectionFeedbackProvider candidateId={id}>
       <Link
         href="/nomzodlar"
         className="inline-flex items-center gap-2 text-[13px] font-medium text-ink-2 hover:text-accent-text"
@@ -217,6 +218,6 @@ export default async function EditCandidatePage(
           ) : null}
         </div>
       </div>
-    </>
+    </SectionFeedbackProvider>
   );
 }

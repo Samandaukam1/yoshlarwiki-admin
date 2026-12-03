@@ -31,8 +31,7 @@ export async function anketaForCandidate(db: Db, id: string) {
   if (candidate.status !== "published") return { error: "Profil saytda nashr etilmagan." } as const;
   if (!candidate.portrait_url) return { error: "Profil rasmi yoʻq." } as const;
 
-  const [{ data: linked }, { data: education }, { data: experience }, { data: achievements }, { data: projects }, region] =
-    await Promise.all([
+  const sources = await Promise.all([
       db
         .from("anketalar")
         .select("*")
@@ -48,6 +47,9 @@ export async function anketaForCandidate(db: Db, id: string) {
         ? db.from("regions").select("name").eq("id", candidate.region_id).maybeSingle()
         : Promise.resolve({ data: null }),
     ]);
+
+  if (sources.some(result => "error" in result && result.error)) return {error:"Profil maʼlumotlarini toʻliq yuklab boʻlmadi. Telegram posti oʻzgartirilmadi. Qayta urinib koʻring."} as const;
+  const [{data:linked},{data:education},{data:experience},{data:achievements},{data:projects},region] = sources;
 
   const base: AnketaAnswers = linked
     ? sanitizeAnswers(linked.answers_fixed ?? linked.answers)

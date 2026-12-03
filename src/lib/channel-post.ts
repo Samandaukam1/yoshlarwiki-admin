@@ -294,7 +294,7 @@ export async function postToChannel(
 
   const image = await preparePostImage(anketa);
   const fallbackPhoto = anketa.photo_white_url || anketa.photo_url;
-  if (!image && !fallbackPhoto) return { ok: false, message: "Rasm yoʻq." };
+  if (!image) return { ok: false, message: "Post rasmi yaratilmadi yoki saqlanmadi. Eski Telegram posti oʻzgartirilmadi. Qayta urinib koʻring." };
 
   const { data: savedCaption, error: captionError } = anketa.candidate_id
     ? await createAdminClient().from("site_settings").select("value").eq("key", `telegram_caption_${anketa.candidate_id}`).maybeSingle()

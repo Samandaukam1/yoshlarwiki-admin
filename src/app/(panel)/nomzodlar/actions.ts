@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { CANDIDATE_STATUSES, slugify, type CandidateStatus } from "@/lib/constants";
 import type { CmsResult } from "./types";
+import { readablePostError } from "@/lib/post-errors";
 import { sendCandidatePost } from "@/lib/candidate-post";
 import { profileUrlFor } from "@/lib/anketa-server";
 import { applyCandidatePhoto, createCandidatePhotoUploadUrl } from "@/lib/candidate-photo";
@@ -79,24 +80,6 @@ async function refreshTelegramPost(id: string) {
   }
 }
 
-function readablePostError(message: string) {
-  if (/not enough rights|administrator|CHAT_ADMIN_REQUIRED|edit.*forbidden|bot.*admin/i.test(message)) {
-    return "Telegram posti yangilanmadi. Botga kanalda xabarlarni tahrirlash huquqini bering.";
-  }
-  if (/message.*not found|message_id|havolasi topilmadi/i.test(message)) {
-    return "Telegram’dagi eski post topilmadi. Post oʻchirilmaganini va saqlangan havolani tekshiring.";
-  }
-  if (/can't be edited|cannot be edited/i.test(message)) {
-    return "Telegram bu postni tahrirlashga ruxsat bermadi. Post shu bot orqali yuborilganini tekshiring.";
-  }
-  if (/too many requests|retry after|429/i.test(message)) {
-    return "Telegram vaqtincha soʻrovlarni chekladi. Biroz kutib qayta saqlang.";
-  }
-  if (/Bot ulanmagan|kanal kiritilmagan/i.test(message)) {
-    return "Telegram bot yoki kanal sozlanmagan. Telegram bot boʻlimidagi ulanishni tekshiring.";
-  }
-  return "Telegram posti yangilanmadi. Bot ulanishi, kanal va tahrirlash huquqini tekshirib, qayta saqlang.";
-}
 
 /* ------------------------------------------------------------------ */
 /* Nomzod yaratish                                                    */
@@ -369,19 +352,19 @@ export async function addSectionItem(
 }
 
 /** Bo'limdagi yozuvni o'chiradi. */
-export async function deleteSectionItem(formData: FormData) {
+export async function deleteSectionItem(_previous: CmsResult, formData: FormData): Promise<CmsResult> {
   await guard();
   const table = String(formData.get("table") ?? "") as SectionTable;
-  const id = String(formData.get("id") ?? "");
-  const candidateId = String(formData.get("candidate_id") ?? "");
-
-  if (!SECTION_TABLES.includes(table)) return;
-
+  const id = text(formData, "id"), candidateId = text(formData, "candidate_id");
+  if (!SECTION_TABLES.includes(table) || !/^[0-9a-f-]{36}$/i.test(id) || !/^[0-9a-f-]{36}$/i.test(candidateId)) {
+    return {status:"error",message:"Oʻchiriladigan yozuv notoʻgʻri."};
+  }
   const supabase = await createClient();
-  await supabase.from(table).delete().eq("id", id);
-
-  await refreshTelegramPost(candidateId);
+  const {data,error} = await supabase.from(table).delete().eq("id",id).eq("candidate_id",candidateId).select("id");
+  if(error || !data?.length) return {status:"error",message:"Yozuv oʻchirilmadi. Sahifani yangilab qayta urinib koʻring."};
+  const post = await refreshTelegramPost(candidateId);
   revalidatePath(`/nomzodlar/${candidateId}`);
+  return {status:post.ok ? "success" : "warning",message:`Yozuv oʻchirildi. ${post.message}${post.ok ? "" : " Rasm va Telegram post boʻlimidagi «Rasm va matnni yangilash» tugmasini bosing."}`.trim()};
 }
 
 /* ------------------------------------------------------------------ */
@@ -452,7 +435,7 @@ export async function sendCandidatePostAction(
   revalidatePath("/nomzodlar");
   revalidatePath(`/nomzodlar/${id}`);
   revalidatePath("/anketalar");
-  return result;
+  return result.ok ? result : {ok:false,message:readablePostError(result.message)};
 }
 
 /** «Barchasi»: nashr etilgan barcha nomzodlar (ro'yxatda ko'rinmaganlari ham). */

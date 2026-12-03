@@ -1,16 +1,17 @@
 "use client";
 
 import { Check, Loader2, Plus, Trash2, TriangleAlert } from "lucide-react";
-import { useActionState } from "react";
+import { createContext, useContext, useState, useActionState, type ReactNode } from "react";
 
 import {
   addSectionItem,
   setEducationStatus,
+  sendCandidatePostAction,
   deleteSectionItem,
   setCandidateCategories,
   setCandidateStatus,
 } from "../actions";
-import { idleCms } from "../types";
+import { idleCms, type CmsResult } from "../types";
 import { btn, Card, CardTitle, inputClass, textareaClass } from "@/components/ui";
 import {
   CANDIDATE_STATUSES,
@@ -51,14 +52,21 @@ function DeleteButton({
   candidateId: string;
   disabled: boolean;
 }) {
+  const report = useContext(DeleteFeedbackContext);
+  const [pending, setPending] = useState(false);
   return (
-    <form action={deleteSectionItem}>
+    <form action={async (fd) => {
+      setPending(true);
+      try { report(await deleteSectionItem(idleCms, fd)); }
+      catch { report({status:"warning",message:"Oʻchirish natijasini tasdiqlab boʻlmadi. Sahifani tekshiring. Telegram rasmi eski qolsa, «Rasm va matnni yangilash» tugmasini bosing."}); }
+      finally { setPending(false); }
+    }}>
       <input type="hidden" name="table" value={table} />
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="candidate_id" value={candidateId} />
       <button
         type="submit"
-        disabled={disabled}
+        disabled={disabled || pending}
         aria-label="Oʻchirish"
         className="grid size-8 place-items-center rounded-md text-ink-3 transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-40"
       >
@@ -629,4 +637,23 @@ function StudyStatusSelect({value = "", disabled = false}: {value?: string | nul
 function EducationStatusForm({item, candidateId, disabled}: {item:{id:string;study_status?:string|null;is_current:boolean;end_year:number|null};candidateId:string;disabled:boolean}) {
  const [state,action,pending] = useActionState(setEducationStatus,idleCms);
  return <form action={action} className="space-y-2"><input type="hidden" name="candidate_id" value={candidateId}/><input type="hidden" name="education_id" value={item.id}/><StudyStatusSelect value={item.study_status || (item.is_current ? "studying" : item.end_year ? "graduated" : "")} disabled={disabled || pending}/><button className={btn("secondary")} disabled={disabled || pending}>Saqlash</button><Feedback status={state.status} message={state.message}/></form>;
+}
+
+const DeleteFeedbackContext = createContext<(result: CmsResult) => void>(() => {});
+export function SectionFeedbackProvider({children,candidateId}:{children:ReactNode;candidateId:string}) {
+  const [result,setResult] = useState(idleCms);
+  const [busy,setBusy] = useState(false);
+  return <DeleteFeedbackContext.Provider value={setResult}>
+    {result.message ? <div className="sticky top-3 z-30 rounded-xl border border-line bg-surface p-3 shadow-lg" aria-live="polite">
+      <Feedback status={result.status} message={result.message}/>
+      {result.status === "warning" ? <button className={btn("secondary","sm")} disabled={busy} onClick={async()=>{
+        setBusy(true);
+        try {const post=await sendCandidatePostAction(candidateId,true);setResult({status:post.ok ? "success" : "warning",message:post.ok ? "Telegram’dagi eski post rasmi va matni yangilandi." : post.message});}
+        catch {setResult({status:"warning",message:"Telegram bilan ulanishda xato. Birozdan keyin qayta urinib koʻring."});}
+        finally {setBusy(false);}
+      }}>{busy ? "Yangilanmoqda…" : "Rasm va matnni qayta yangilash"}</button> : null}
+      <button type="button" className={btn("ghost","sm")} onClick={()=>setResult(idleCms)}>Yopish</button>
+    </div> : null}
+    {children}
+  </DeleteFeedbackContext.Provider>;
 }

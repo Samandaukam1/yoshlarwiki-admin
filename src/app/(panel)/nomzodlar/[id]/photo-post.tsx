@@ -38,6 +38,11 @@ export function CandidatePhotoPost({
   const inputRef = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState(portraitUrl);
   const [postImage, setPostImage] = useState(postImageUrl);
+  const [lastPostImageUrl, setLastPostImageUrl] = useState(postImageUrl);
+  if (lastPostImageUrl !== postImageUrl) {
+    setLastPostImageUrl(postImageUrl);
+    setPostImage(postImageUrl);
+  }
   const [link, setLink] = useState(postUrl);
   const [busy, setBusy] = useState<"" | "photo" | "post">("");
   const [status, setStatus] = useState("");
@@ -100,7 +105,7 @@ export function CandidatePhotoPost({
         if (res.imageUrl) setPostImage(res.imageUrl);
         setFeedback({
           status: "success",
-          message: res.updated ? "Telegram post yangilandi." : "Telegram post kanalga yuborildi.",
+          message: res.updated ? "Telegram’dagi eski post rasmi va matni yangilandi." : "Telegram post kanalga yuborildi.",
         });
         router.refresh();
       } else {
@@ -199,7 +204,7 @@ export function CandidatePhotoPost({
           ) : (
             <Send className="size-4" />
           )}
-          {link ? "Postni yangilash" : "Kanalga yuborish"}
+          {link ? "Rasm va matnni yangilash" : "Kanalga yuborish"}
         </button>
         {photo ? (
           <a href={photo} target="_blank" rel="noopener noreferrer" download className={btn("ghost", "sm", "w-full")}>
