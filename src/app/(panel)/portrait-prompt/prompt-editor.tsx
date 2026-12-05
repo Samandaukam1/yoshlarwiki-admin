@@ -17,9 +17,11 @@ import { btn, textareaClass } from "@/components/ui";
 export function PromptEditor({
   initialPrompt,
   readOnly,
+  settingKey = "portrait_prompt",
 }: {
   initialPrompt: string;
   readOnly: boolean;
+  settingKey?: "portrait_prompt" | "anketa_portrait_prompt";
 }) {
   const [state, formAction, pending] = useActionState(
     savePrompt,
@@ -53,6 +55,7 @@ export function PromptEditor({
 
   return (
     <form action={formAction} className="mt-6">
+      <input type="hidden" name="key" value={settingKey} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label
           htmlFor={fieldId}

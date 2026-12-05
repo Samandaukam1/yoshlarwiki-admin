@@ -18,7 +18,7 @@ import type { BotResult } from "../../bot/types";
 import { Countdown } from "@/components/countdown";
 import { Badge, btn, Card, CardTitle, formatDateTime, inputClass } from "@/components/ui";
 
-const TERMS = [1, 3, 6] as const;
+const TERMS = [12] as const;
 
 /** O'qilishi oson tasodifiy parol (0/O, 1/l kabi chalkash belgilarsiz). */
 function randomPassword(length = 10) {
@@ -138,7 +138,7 @@ function NewAccount({
 }) {
   const [login, setLogin] = useState(() => suggestLogin(candidateName));
   const [password, setPassword] = useState(() => randomPassword());
-  const [months, setMonths] = useState<number>(1);
+  const [months, setMonths] = useState<number>(12);
 
   return (
     <div className="grid gap-3">
@@ -182,7 +182,7 @@ function NewAccount({
       </label>
       <div className="grid gap-1.5">
         <span className="text-[12.5px] font-semibold text-ink">Muddat</span>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2">
           {TERMS.map((m) => (
             <button
               key={m}
@@ -191,7 +191,7 @@ function NewAccount({
               disabled={disabled}
               className={btn(months === m ? "primary" : "secondary", "sm")}
             >
-              {m} oy
+              {m === 12 ? "1 yil" : `${m} oy`}
             </button>
           ))}
         </div>
@@ -232,7 +232,7 @@ function ExistingAccount({
   run: Run;
   onExpire: () => void;
 }) {
-  const frozen = new Date(account.expiresAt).getTime() <= new Date().getTime();
+  const frozen = !!account.frozenAt || new Date(account.expiresAt).getTime() <= new Date().getTime();
   const [login, setLogin] = useState(account.login);
   const [show, setShow] = useState(false);
   const [newPassword, setNewPassword] = useState("");
@@ -303,7 +303,7 @@ function ExistingAccount({
         <span className="text-[12.5px] font-semibold text-ink">
           {frozen ? "Qayta aktivlashtirish (hozirdan boshlab)" : "Muddatni uzaytirish"}
         </span>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2">
           {TERMS.map((m) => (
             <button
               key={m}
@@ -313,7 +313,7 @@ function ExistingAccount({
               className={btn(frozen ? "primary" : "secondary", "sm")}
             >
               {busy === `term-${m}` ? <Loader2 className="size-4 animate-spin" /> : null}
-              {frozen ? `${m} oy` : `+${m} oy`}
+              {frozen ? `${m === 12 ? "1 yil" : `${m} oy`}` : `+${m === 12 ? "1 yil" : `${m} oy`}`}
             </button>
           ))}
         </div>
@@ -380,7 +380,7 @@ function ExistingAccount({
           </button>
         </span>
         {!account.password ? (
-          <p className="text-[12px] text-ink-3">Parolni koʻrsatib boʻlmadi (kalit almashgan) — yangi parol qoʻying.</p>
+          <p className="text-[12px] text-ink-3">Parol qayta koʻrsatilmaydi. Zarur boʻlsa vaqtinchalik yangi parol yarating.</p>
         ) : null}
 
         <span className="mt-1 flex gap-2">

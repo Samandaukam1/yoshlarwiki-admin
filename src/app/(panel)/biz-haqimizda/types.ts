@@ -12,6 +12,8 @@ export type AboutContent = {
   fee_title: string;
   /** Faqat raqamlar, masalan "150000". Bo'sh bo'lsa narx ko'rsatilmaydi. */
   fee_amount: string;
+  fee_original_amount: string;
+  fee_discount_enabled: boolean;
   fee_currency: string;
   /** Narx yonidagi belgi, masalan "bir martalik". */
   fee_period: string;
@@ -25,9 +27,11 @@ export const DEFAULT_ABOUT: AboutContent = {
     "YoshlarWiki — Oʻzbekiston yoshlari haqidagi ochiq ensiklopediya. Biz turli sohalarda faoliyat yuritayotgan iqtidorli, faol va tashabbuskor yoshlar haqidagi maʼlumotlarni bir joyda jamlaymiz, tartibga solamiz va ularni keng jamoatchilikka tanitamiz.",
   fee_enabled: true,
   fee_title: "Badal toʻlovi",
-  fee_amount: "",
+  fee_amount: "35000",
+  fee_original_amount: "",
+  fee_discount_enabled: false,
   fee_currency: "soʻm",
-  fee_period: "bir martalik",
+  fee_period: "1 yillik aʼzolik uchun",
   fee_description:
     "Profilni tayyorlash, tahrir qilish va ensiklopediyada eʼlon qilish xizmati uchun badal toʻlovi mavjud. Toʻlov tartibi haqida tahririyat arizangizni koʻrib chiqqach siz bilan bogʻlanib batafsil maʼlumot beradi.",
   rules_title: "Qoidalar",

@@ -5,13 +5,12 @@ import { AccountCard } from "../nomzodlar/[id]/account-card";
 import { VipCard } from "../nomzodlar/[id]/vip-card";
 import { Card, EmptyState, PageHeader, btn, inputClass } from "@/components/ui";
 import { canWrite, requireAdmin } from "@/lib/auth";
-import { decryptPassword } from "@/lib/candidate-account";
 import { USER_SITE_URL } from "@/lib/config";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { isVipTheme } from "@/lib/vip-theme";
 
-export const metadata: Metadata = { title: "Hisob" };
+export const metadata: Metadata = { title: "Aʼzolarni boshqarish" };
 export const dynamic = "force-dynamic";
 
 export default async function AccountsPage({ searchParams }: PageProps<"/hisob">) {
@@ -29,7 +28,7 @@ export default async function AccountsPage({ searchParams }: PageProps<"/hisob">
   const { data: candidates, error } = await request;
   if (error) throw new Error("Nomzodlarni yuklab boʻlmadi.");
   const { data: candidate, error: candidateError } = id
-    ? await db.from("candidates").select("id, full_name, is_vip, vip_theme").eq("id", id).maybeSingle()
+    ? await db.from("candidates").select("id, full_name, is_vip, vip_theme, vip_until").eq("id", id).maybeSingle()
     : { data: null, error: null };
   if (candidateError) throw new Error("Nomzodni yuklab boʻlmadi.");
   const { data: account, error: accountError } = candidate
@@ -38,7 +37,7 @@ export default async function AccountsPage({ searchParams }: PageProps<"/hisob">
   if (accountError) throw new Error("Hisobni yuklab boʻlmadi.");
 
   return <>
-    <PageHeader title="Hisob" description="Nomzodni topib, saytga kirish hisobini va VIP holatini boshqaring." />
+    <PageHeader title="Aʼzolarni boshqarish" description="Nomzodni topib, saytga kirish hisobini va VIP holatini boshqaring." />
     <form className="mt-6 flex gap-3" action="/hisob">
       <input aria-label="F.I.Sh bo‘yicha qidirish" name="q" defaultValue={query} placeholder="F.I.Sh bo‘yicha qidirish" className={inputClass} />
       <button type="submit" className={btn("primary")}>Qidirish</button>
@@ -57,8 +56,8 @@ export default async function AccountsPage({ searchParams }: PageProps<"/hisob">
       <div className="space-y-5">
         {candidate ? <>
           <h2 className="text-xl font-semibold text-ink">{candidate.full_name}</h2>
-          <AccountCard key={`account-${candidate.id}`} candidateId={candidate.id} candidateName={candidate.full_name} loginUrl={`${USER_SITE_URL}/kirish`} disabled={false} initial={account ? { login: account.login, password: decryptPassword(account.password_enc), createdAt: account.created_at, expiresAt: account.expires_at, lastLoginAt: account.last_login_at } : null} />
-          <VipCard key={`vip-${candidate.id}`} candidateId={candidate.id} initial={candidate.is_vip} theme={isVipTheme(candidate.vip_theme) ? candidate.vip_theme : "default"} disabled={false} />
+          <AccountCard key={`account-${candidate.id}`} candidateId={candidate.id} candidateName={candidate.full_name} loginUrl={`${USER_SITE_URL}/kirish`} disabled={false} initial={account ? { login: account.login, password: null, createdAt: account.created_at, expiresAt: account.expires_at, lastLoginAt: account.last_login_at, frozenAt:account.frozen_at } : null} />
+          <VipCard expiresAt={candidate.vip_until} key={`vip-${candidate.id}`} candidateId={candidate.id} initial={candidate.is_vip} theme={isVipTheme(candidate.vip_theme) ? candidate.vip_theme : "default"} disabled={false} />
         </> : <EmptyState icon={KeyRound} title={id ? "Nomzod topilmadi" : "Nomzodni tanlang"} description="Hisob yaratish va VIP boshqaruvi uchun roʻyxatdan nomzodni tanlang." />}
       </div>
     </div>

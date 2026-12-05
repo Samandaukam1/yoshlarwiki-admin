@@ -1,3 +1,4 @@
+import { PORTRAIT_PROMPT } from "@/lib/anketa";
 import type { Metadata } from "next";
 import { Info, Lock } from "lucide-react";
 
@@ -19,6 +20,8 @@ export default async function PortraitPromptPage() {
     .eq("key", "portrait_prompt")
     .maybeSingle();
 
+  const {data:anketaSetting}=await supabase.from("site_settings").select("value").eq("key","anketa_portrait_prompt").maybeSingle();
+  const anketaPrompt=(anketaSetting?.value as {prompt?:string}|null)?.prompt || PORTRAIT_PROMPT;
   const prompt =
     ((data?.value as { prompt?: string } | null)?.prompt ?? "").toString();
   const writable = canWrite(admin);
@@ -61,6 +64,7 @@ export default async function PortraitPromptPage() {
 
         <PromptEditor initialPrompt={prompt} readOnly={!writable} />
       </Card>
+      <Card className="mt-5"><h2 className="font-semibold">Anketadagi rasm prompti</h2><PromptEditor initialPrompt={anketaPrompt} readOnly={!writable} settingKey="anketa_portrait_prompt" /></Card>
     </>
   );
 }

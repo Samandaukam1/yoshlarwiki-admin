@@ -8,7 +8,7 @@ import type { Database } from "./supabase/database.types";
 export type BotSettings = Database["public"]["Tables"]["bot_settings"]["Row"];
 export type BotAdmin = Database["public"]["Tables"]["bot_admins"]["Row"];
 
-type TgResponse<T> = { ok: boolean; result?: T; description?: string };
+type TgResponse<T> = { ok: boolean; result?: T; description?: string; parameters?:{retry_after?:number} };
 
 /** Telegram Bot API chaqiruvi. Xato bo'lsa `ok: false` qaytaradi, otmaydi. */
 export async function tg<T = unknown>(

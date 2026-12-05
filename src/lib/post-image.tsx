@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
+import { cleanText } from "./ai/text";
 import { sanitizeAnswers, type AnketaAnswers } from "./anketa";
 import type { Anketa } from "./anketa-server";
 import { preparePortrait } from "./portrait-crop";
@@ -125,12 +126,12 @@ async function loadPortrait(url: string) {
  * Bo'lmasa yoki natija mos kelmasa — qoidalar asosidagi gaplar.
  */
 async function writeSentences(a: AnketaAnswers): Promise<string[]> {
-  return postSentences(a);
+  return postSentences(a).map(text=>cleanText(text));
 }
 
 export type PostTexts = { name: FittedText; body: FittedText };
 
-const BODY = { maxSize: 30, minSize: 23, lineHeight: 1.42, maxLines: 10 };
+const BODY = { maxSize: 30, minSize: 16, lineHeight: 1.42, maxLines: 16 };
 const NAME_GAP = 26; // F.I.Sh va matn orasidagi joy (chiziq bilan)
 
 /** F.I.Sh (qalin) + qisqa matn — chap ustunga sig'adigan qilib. */
@@ -148,7 +149,9 @@ function layoutTexts(name: string, sentences: string[]): PostTexts {
         return { name: nameFit, body: { lines, size } };
       }
     }
-    list = list.slice(0, -1); // sig'masa — oxirgi gap tushib qoladi
+    if(list.length===1)throw new Error("Post matni shablonga sigʻmadi. Faoliyat tavsifini qisqaroq yozing.");
+    const longest=list.reduce((best,text,index)=>text.length>list[best].length?index:best,0);
+    list=list.filter((_,index)=>index!==longest); // only complete optional facts are omitted
   }
   return { name: nameFit, body: { lines: [], size: BODY.maxSize } };
 }

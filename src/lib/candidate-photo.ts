@@ -86,7 +86,8 @@ export async function applyCandidatePhoto(id: string, path: string, whitePath: s
     .filter((x): x is string => !!x)
     .map((x) => decodeURIComponent(x))
     .filter((x) => x !== path && x !== whitePath);
-  if (old.length) await storage.remove([...new Set(old)]);
+  // Previous objects remain available for revisions and existing certificates.
+  void old;
 
   // Kanaldagi post (bo'lsa) — rasm va matn avtomatik yangilanadi, havola o'zgarmaydi.
   let message = "Rasm almashtirildi, profil yangilandi.";

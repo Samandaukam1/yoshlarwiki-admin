@@ -125,6 +125,8 @@ export function AboutForm({
         >
           Badal toʻlovi
         </CardTitle>
+        <label className="mb-4 block text-sm">Asl narx (soʻm)<input name="fee_original_amount" type="number" min="0" defaultValue={about.fee_original_amount} disabled={disabled} className={inputClass}/></label>
+        <label className="mb-4 block text-sm"><input type="checkbox" name="fee_discount_enabled" disabled={disabled} defaultChecked={about.fee_discount_enabled}/> Chegirma faol</label>
 
         <div className={`grid gap-5 sm:grid-cols-2 ${feeEnabled ? "" : "opacity-55"}`}>
           <Field label="Sarlavha" htmlFor={f("fee_title")}>

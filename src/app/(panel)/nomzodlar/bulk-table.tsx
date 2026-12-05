@@ -43,10 +43,12 @@ export function BulkPostTable({
   rows,
   siteUrl,
   writable,
+  posting = true,
 }: {
   rows: BulkRow[];
   siteUrl: string;
   writable: boolean;
+  posting?: boolean;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -81,7 +83,13 @@ export function BulkPostTable({
       state.current = names.get(id) ?? "Nomzod";
       setProgress({ ...state });
       try {
-        const res = await sendCandidatePostAction(id);
+        let res = await sendCandidatePostAction(id);
+        if(!res.ok && res.retryAfter){
+          state.current=`Telegram cheklovi: ${res.retryAfter} soniya kutilmoqda`;setProgress({...state});
+          await sleep(Math.min(3600,Math.max(1,res.retryAfter))*1000+500);
+          if(stopRef.current)break;
+          res=await sendCandidatePostAction(id);
+        }
         if (res.ok) state.ok += 1;
         else state.failed.push({ name: state.current, message: res.message });
       } catch {
@@ -117,6 +125,7 @@ export function BulkPostTable({
   };
 
   const Check = ({ row }: { row: BulkRow }) => {
+    if(!posting) return null;
     const disabled = !writable || row.status !== "published" || running;
     return (
       <input
@@ -150,7 +159,7 @@ export function BulkPostTable({
 
   return (
     <>
-      {writable ? (
+      {writable && posting ? (
         <div className="mt-6 rounded-card border border-line bg-surface p-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="mr-1 flex items-center gap-2 text-[13.5px] font-semibold text-ink">
@@ -169,11 +178,11 @@ export function BulkPostTable({
               <Send className="size-4" /> Tanlanganlarga yuborish ({selected.size})
             </button>
             <span className="mx-1 hidden h-6 w-px bg-line sm:block" />
-            <button type="button" onClick={() => void sendAll(true)} disabled={running} className={btn("secondary", "sm")}>
-              Yuborilmaganlarning hammasiga
+            <button type="button" onClick={async () => {const ids=await listPublishedCandidateIds(true);setSelected(new Set(ids));}} disabled={running} className={btn("secondary", "sm")}>
+              Yuborilmagan postlar
             </button>
             <button type="button" onClick={() => void sendAll(false)} disabled={running} className={btn("ghost", "sm")}>
-              Barcha nomzodlarga
+              Hammasini yuborish
             </button>
           </div>
           <p className="mt-2 text-[12px] leading-relaxed text-ink-3">
@@ -195,7 +204,7 @@ export function BulkPostTable({
                       </span>
                     </span>
                     <span className="shrink-0 tabular-nums text-ink-2">
-                      {progress.done}/{progress.total}
+                      {progress.done}/{progress.total} · Qolgan: {progress.total-progress.done}
                       <CircleCheck className="ml-2 mr-0.5 inline size-4 -mt-0.5 text-success" /> {progress.ok}
                       {progress.failed.length ? (
                         <>
@@ -238,7 +247,7 @@ export function BulkPostTable({
           {rows.map((item) => (
             <MobileItem key={item.id} className="flex items-center gap-1 p-0 pl-3.5">
               {writable ? <Check row={item} /> : null}
-              <Link href={`/nomzodlar/${item.id}`} className="flex min-w-0 flex-1 items-center gap-3 p-3.5">
+              <Link href={posting ? `/postlar/${item.id}` : `/nomzodlar/${item.id}`} className="flex min-w-0 flex-1 items-center gap-3 p-3.5">
                 <span className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-surface-2">
                   {item.portrait_url ? (
                     <Image src={item.portrait_url} alt="" fill sizes="56px" className="object-cover object-top" />
@@ -276,7 +285,7 @@ export function BulkPostTable({
         <TableWrap>
           <thead>
             <tr>
-              {writable ? (
+              {writable && posting ? (
                 <Th className="w-10">
                   <input
                     type="checkbox"
@@ -303,13 +312,13 @@ export function BulkPostTable({
                 key={item.id}
                 className={`transition-colors hover:bg-surface-hover ${selected.has(item.id) ? "bg-accent-soft/40" : ""}`}
               >
-                {writable ? (
+                {writable && posting ? (
                   <Td>
                     <Check row={item} />
                   </Td>
                 ) : null}
                 <Td>
-                  <Link href={`/nomzodlar/${item.id}`} className="flex items-center gap-3">
+                  <Link href={posting ? `/postlar/${item.id}` : `/nomzodlar/${item.id}`} className="flex items-center gap-3">
                     <span className="relative size-10 shrink-0 overflow-hidden rounded-lg bg-surface-2">
                       {item.portrait_url ? (
                         <Image src={item.portrait_url} alt="" fill sizes="40px" className="object-cover object-top" />

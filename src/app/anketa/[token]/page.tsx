@@ -31,6 +31,8 @@ export default async function AnketaPage(props: PageProps<"/anketa/[token]">) {
   const answers = sanitizeAnswers(anketa.answers);
   if (!answers.full_name) answers.full_name = anketa.full_name;
 
+  const {data:promptSetting} = await createAdminClient().from("site_settings").select("value").eq("key","anketa_portrait_prompt").maybeSingle();
+  const savedPrompt = (promptSetting?.value as {prompt?:string}|null)?.prompt;
   return (
     <AnketaForm
       categories={categories ?? []}
@@ -41,7 +43,7 @@ export default async function AnketaPage(props: PageProps<"/anketa/[token]">) {
       initialStep={anketa.current_step}
       initialPhoto={anketa.photo_url}
       expiresAt={anketa.expires_at}
-      prompt={PORTRAIT_PROMPT}
+      prompt={savedPrompt || PORTRAIT_PROMPT}
     />
   );
 }

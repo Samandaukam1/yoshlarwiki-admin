@@ -16,6 +16,7 @@ export async function savePrompt(
     return { status: "error", message: "Sizda oʻzgartirish uchun ruxsat yoʻq." };
   }
 
+  const key = formData.get("key") === "anketa_portrait_prompt" ? "anketa_portrait_prompt" : "portrait_prompt";
   const prompt = String(formData.get("prompt") ?? "");
 
   if (prompt.trim().length < 50) {
@@ -28,12 +29,13 @@ export async function savePrompt(
   const supabase = await createClient();
   const { error } = await supabase
     .from("site_settings")
-    .update({
+    .upsert({
+      key,
+      is_public: false,
       value: { prompt },
       updated_by: admin.id,
       updated_at: new Date().toISOString(),
-    })
-    .eq("key", "portrait_prompt");
+    });
 
   if (error) {
     return {

@@ -5,8 +5,6 @@ import { revalidatePath } from "next/cache";
 import { canWrite, requireAdmin } from "@/lib/auth";
 import {
   addMonths,
-  decryptPassword,
-  encryptPassword,
   endAllSessions,
   hashPassword,
   isFrozen,
@@ -25,6 +23,7 @@ export type AccountView = {
   createdAt: string;
   expiresAt: string;
   lastLoginAt: string | null;
+  frozenAt?:string|null;
 };
 
 export type AccountResult = { ok: boolean; message: string; account?: AccountView | null };
@@ -37,10 +36,11 @@ async function guard() {
 function view(row: CandidateAccount): AccountView {
   return {
     login: row.login,
-    password: decryptPassword(row.password_enc),
+    password: null,
     createdAt: row.created_at,
     expiresAt: row.expires_at,
     lastLoginAt: row.last_login_at,
+    frozenAt:row.frozen_at,
   };
 }
 
@@ -53,10 +53,6 @@ async function load(candidateId: string) {
   return data;
 }
 
-/** Hisob muddati profilga ham yoziladi — sayt VIP dizaynni faqat muddat ichida ko'rsatadi. */
-async function syncVipUntil(candidateId: string, until: string | null) {
-  await createAdminClient().from("candidates").update({ vip_until: until }).eq("id", candidateId);
-}
 
 function refresh(candidateId: string) {
   revalidatePath("/hisob");
@@ -78,7 +74,7 @@ export async function createCandidateAccount(
   if (loginError) return { ok: false, message: loginError };
   const passError = validatePassword(password);
   if (passError) return { ok: false, message: passError };
-  if (!isTerm(months)) return { ok: false, message: "Muddatni tanlang: 1, 3 yoki 6 oy." };
+  if (!isTerm(months)) return { ok: false, message: "Asosiy aʼzolik muddati 1 yil." };
 
   const db = createAdminClient();
   const { data: candidate } = await db.from("candidates").select("id").eq("id", candidateId).maybeSingle();
@@ -91,18 +87,19 @@ export async function createCandidateAccount(
       candidate_id: candidateId,
       login,
       password_hash: await hashPassword(password),
-      password_enc: encryptPassword(password),
+      password_enc: "",
       expires_at: addMonths(new Date(), months).toISOString(),
     })
     .select("*")
     .single();
 
   if (error || !data) {
-    return { ok: false, message: error?.code === "23505" ? LOGIN_TAKEN : "Hisob yaratilmadi. SQL faylni qayta ishga tushiring." };
+    return { ok: false, message: error?.code === "23505" ? LOGIN_TAKEN : "Hisob yaratilmadi. Ulanishni tekshirib qayta urinib koʻring." };
   }
-  await syncVipUntil(candidateId, data.expires_at);
+  await createAdminClient().from("site_settings").delete().eq("key",`deleted_account_${candidateId}`);
+  await createAdminClient().rpc("membership_maintenance", {});
   refresh(candidateId);
-  return { ok: true, message: `Hisob yaratildi: ${months} oyga.`, account: view(data) };
+  return { ok: true, message: `Hisob yaratildi: ${months} oyga.`, account: {...view(data),password} };
 }
 
 export async function updateCandidateLogin(candidateId: string, rawLogin: string): Promise<AccountResult> {
@@ -138,7 +135,7 @@ export async function changeCandidatePassword(candidateId: string, password: str
     .from("candidate_accounts")
     .update({
       password_hash: await hashPassword(password),
-      password_enc: encryptPassword(password),
+      password_enc: "",
       failed_attempts: 0,
       locked_until: null,
       updated_at: new Date().toISOString(),
@@ -150,7 +147,7 @@ export async function changeCandidatePassword(candidateId: string, password: str
 
   await endAllSessions(account.id);
   refresh(candidateId);
-  return { ok: true, message: "Parol oʻzgartirildi. Eski parol endi ishlamaydi.", account: view(data) };
+  return { ok: true, message: "Parol oʻzgartirildi. Vaqtinchalik parolni hozir nusxalang — keyin qayta koʻrsatilmaydi.", account: {...view(data),password} };
 }
 
 /**
@@ -159,7 +156,7 @@ export async function changeCandidatePassword(candidateId: string, password: str
  */
 export async function setCandidateTerm(candidateId: string, months: number): Promise<AccountResult> {
   await guard();
-  if (!isTerm(months)) return { ok: false, message: "Muddatni tanlang: 1, 3 yoki 6 oy." };
+  if (!isTerm(months)) return { ok: false, message: "Asosiy aʼzolik muddati 1 yil." };
   const account = await load(candidateId);
   if (!account) return { ok: false, message: "Hisob topilmadi." };
 
@@ -167,13 +164,13 @@ export async function setCandidateTerm(candidateId: string, months: number): Pro
   const from = frozen ? new Date() : new Date(account.expires_at);
   const { data, error } = await createAdminClient()
     .from("candidate_accounts")
-    .update({ expires_at: addMonths(from, months).toISOString(), updated_at: new Date().toISOString() })
+    .update({ expires_at: addMonths(from, months).toISOString(), frozen_at:null, updated_at: new Date().toISOString() })
     .eq("id", account.id)
     .select("*")
     .single();
   if (error || !data) return { ok: false, message: "Muddat saqlanmadi." };
 
-  await syncVipUntil(candidateId, data.expires_at);
+  await createAdminClient().rpc("membership_maintenance", {});
   refresh(candidateId);
   return {
     ok: true,
@@ -190,14 +187,14 @@ export async function freezeCandidateAccount(candidateId: string): Promise<Accou
 
   const { data, error } = await createAdminClient()
     .from("candidate_accounts")
-    .update({ expires_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .update({ frozen_at: new Date().toISOString(), updated_at: new Date().toISOString() })
     .eq("id", account.id)
     .select("*")
     .single();
   if (error || !data) return { ok: false, message: "Muzlatilmadi." };
 
   await endAllSessions(account.id);
-  await syncVipUntil(candidateId, data.expires_at);
+  await createAdminClient().rpc("membership_maintenance", {});
   refresh(candidateId);
   return { ok: true, message: "Hisob muzlatildi.", account: view(data) };
 }
@@ -205,9 +202,9 @@ export async function freezeCandidateAccount(candidateId: string): Promise<Accou
 /** Faqat hisob o'chadi — profil saytda qoladi. */
 export async function deleteCandidateAccount(candidateId: string): Promise<AccountResult> {
   await guard();
-  const { error } = await createAdminClient().from("candidate_accounts").delete().eq("candidate_id", candidateId);
+  const { error } = await createAdminClient().rpc("admin_delete_member_account",{p_member:candidateId});
   if (error) return { ok: false, message: "Hisob oʻchirilmadi." };
-  await syncVipUntil(candidateId, null);
+  await createAdminClient().from("candidates").update({is_vip:false,vip_until:null,vip_theme:"default"}).eq("id",candidateId);
   refresh(candidateId);
   return { ok: true, message: "Hisob butunlay oʻchirildi. Profil saytda qoladi.", account: null };
 }

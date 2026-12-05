@@ -40,3 +40,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Private backups and the companion checkout must never be deployed or committed.
+/backups/
+/user-site/

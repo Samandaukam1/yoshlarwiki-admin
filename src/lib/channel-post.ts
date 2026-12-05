@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cleanText,isAbsentInfo } from "./ai/text";
 import { sanitizeAnswers, studyText } from "./anketa";
 import type { Anketa } from "./anketa-server";
 import { renderPostImage } from "./post-image";
@@ -44,7 +45,11 @@ function lowerFirst(t: string) {
 }
 
 /** O'rin-payt qo'shimchasi: "Samarqand" → "Samarqandda", "universiteti" → "universitetida". */
-const locative = (place: string) => `${place.trim().replace(/[.,;]+$/, "")}da`;
+const locative = (place: string) => {
+ const text=place.trim().replace(/[.,;]+$/, "");
+ if(/(?:shahrida|tumanida|viloyatida|qishlogʻida)$/i.test(text))return text;
+ return text.replace(/shahar(?:i)?$/i,"shahri").replace(/tuman$/i,"tumani").replace(/viloyat$/i,"viloyati")+"da";
+};
 
 /** Birinchi shaxsdagi gaplarni ajratish ("men", "-man", "-dim"…). */
 const FIRST_PERSON = /(^|\s)(men|mening|meni|menga|mendan)(\s|[,.!?]|$)|[a-zʻʼ]+(ganman|yapman|moqdaman|aman|ayman|dim|man)(\s|[,.!?]|$)/i;
@@ -55,6 +60,7 @@ const FIRST_PERSON = /(^|\s)(men|mening|meni|menga|mendan)(\s|[,.!?]|$)|[a-zʻʼ
  */
 export function buildOfficialText(anketa: Anketa, maxWords = 130): string {
   const a = sanitizeAnswers(anketa.answers_fixed ?? anketa.answers);
+  for(const field of ["activity","about","study_place","study_direction"] as const) a[field]=cleanText(a[field]);
   const name = a.full_name || anketa.full_name;
 
 
@@ -75,7 +81,7 @@ export function buildOfficialText(anketa: Anketa, maxWords = 130): string {
   }
 
   // Hozirgi faoliyat
-  if (a.activity) s.push(`Hozirda ${lowerFirst(a.activity.replace(/[.]+$/, ""))} sifatida faoliyat yuritib kelmoqda.`);
+  if (a.activity) s.push(`Faoliyati: ${a.activity.replace(/[.]+$/, "")}.`);
 
   // O'zi haqidagi matndan — uchinchi shaxsdagi gaplar
   const aboutSentences = (a.about.replace(/\s+/g, " ").match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [])
@@ -83,25 +89,25 @@ export function buildOfficialText(anketa: Anketa, maxWords = 130): string {
     .filter((x) => x.length > 15 && !FIRST_PERSON.test(x));
 
   // Tajriba
-  const exp = a.experience.filter((x) => x.title).slice(0, 3);
+  const exp = a.experience.filter((x) => x.title && !isAbsentInfo(x.title)).slice(0, 3);
   if (exp.length) {
     const list = exp.map((x) => (x.year ? `${x.title} (${x.year})` : x.title));
-    s.push(`Mehnat faoliyati davomida ${list.join(", ")} kabi tajribalarga ega boʻlgan.`);
+    s.push(`Tajriba: ${list.join(", ")}.`);
   }
 
   // Yutuqlar
-  const ach = a.achievements.filter((x) => x.title).slice(0, 3);
+  const ach = a.achievements.filter((x) => x.title && !isAbsentInfo(x.title)).slice(0, 3);
   if (ach.length) {
     const list = ach.map((x) => (x.year ? `${x.title} (${x.year})` : x.title));
     s.push(
       ach.length === 1
-        ? `Uning muhim yutuqlaridan biri — ${lowerFirst(list[0])}.`
-        : `Erishgan yutuqlari orasida ${list.join(", ")} alohida eʼtiborga loyiq.`,
+        ? `Yutuq: ${list[0]}.`
+        : `Yutuqlar: ${list.join(", ")}.`,
     );
   }
 
   // Loyihalar
-  const proj = a.projects.filter((x) => x.title).slice(0, 3);
+  const proj = a.projects.filter((x) => x.title && !isAbsentInfo(x.title)).slice(0, 3);
   if (proj.length) {
     s.push(
       proj.length === 1
@@ -113,13 +119,14 @@ export function buildOfficialText(anketa: Anketa, maxWords = 130): string {
   const closing = "";
 
   // O'zi haqidagi gaplarni faoliyatdan keyin, so'z chegarasigacha qo'shamiz.
-  const insertAt = Math.min(s.length, a.activity ? s.findIndex((x) => x.startsWith("Hozirda")) + 1 : s.length);
-  const base = [...s];
+  const insertAt = Math.min(s.length, a.activity ? s.findIndex((x) => x.startsWith("Faoliyati:")) + 1 : s.length);
+  const base = s.filter(fact=>!/…|\.\.\./.test(fact));
   let text = [...base, closing].join(" ");
   const extra: string[] = [];
   for (const sentence of aboutSentences) {
     const candidate = [...base.slice(0, insertAt), ...extra, dot(sentence), ...base.slice(insertAt), closing].join(" ");
     if (wordCount(candidate) > maxWords) break;
+    if (/…|\.\.\./.test(sentence)) continue;
     extra.push(dot(sentence));
     text = candidate;
   }
@@ -144,6 +151,7 @@ export function buildCaption(
   manual = false,
 ): string {
   const a = sanitizeAnswers(anketa.answers_fixed ?? anketa.answers);
+  for(const field of ["activity","about","study_place","study_direction"] as const) a[field]=cleanText(a[field]);
   const name = a.full_name || anketa.full_name;
   const e = escapeHtml;
 
@@ -185,6 +193,7 @@ const INSTAGRAM_LIMIT = 2200; // Instagram izoh chegarasi (belgi)
  */
 export function buildInstagramCaption(anketa: Anketa, officialText?: string | null): string {
   const a = sanitizeAnswers(anketa.answers_fixed ?? anketa.answers);
+  for(const field of ["activity","about","study_place","study_direction"] as const) a[field]=cleanText(a[field]);
   const name = (a.full_name || anketa.full_name).replace(/\s+/g, " ").trim();
   const compose = (body: string) =>
     [`${name}\nYoshlarWiki ensiklopediyasi aʼzosi`, body, INSTAGRAM_INVITE].filter(Boolean).join("\n\n");
@@ -206,6 +215,7 @@ export async function writeOfficialIntro(anketa: Anketa): Promise<string | null>
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return null;
   const a = sanitizeAnswers(anketa.answers_fixed ?? anketa.answers);
+  for(const field of ["activity","about","study_place","study_direction"] as const) a[field]=cleanText(a[field]);
   try {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -270,7 +280,7 @@ async function preparePostImage(anketa: Anketa): Promise<{ data: Buffer; url: st
   }
 }
 
-export type PostResult = { ok: true; url: string; imageUrl: string | null } | { ok: false; message: string };
+export type PostResult = { ok: true; url: string; imageUrl: string | null } | { ok: false; message: string; retryAfter?:number };
 
 /**
  * Kanalga post: shablon rasmi + rasmiy matn.
@@ -324,7 +334,7 @@ export async function postToChannel(
     if (edited.ok || /not modified/i.test(edited.description ?? "")) {
       return { ok: true, url: anketa.post_url!, imageUrl: image?.url ?? anketa.post_image_url };
     }
-    return { ok: false, message: `Eski post yangilanmadi: ${edited.description ?? "Telegram xatosi"}` };
+    return { ok: false, message: `Eski post yangilanmadi: ${edited.description ?? "Telegram xatosi"}`,retryAfter:edited.parameters?.retry_after };
   }
 
   /* Yangi post */
@@ -335,7 +345,7 @@ export async function postToChannel(
     : await tg<Sent>(token, "sendPhoto", { ...params, photo: fallbackPhoto });
 
   if (!res.ok || !res.result) {
-    return { ok: false, message: `Kanalga yuborilmadi: ${res.description ?? "xato"} (bot kanalga admin qilinganmi?)` };
+    return { ok: false, message: `Kanalga yuborilmadi: ${res.description ?? "xato"} (bot kanalga admin qilinganmi?)`,retryAfter:res.parameters?.retry_after };
   }
   return {
     ok: true,

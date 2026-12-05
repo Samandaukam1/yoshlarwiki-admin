@@ -1,5 +1,7 @@
 "use server";
 
+import { addMonths } from "@/lib/candidate-account";
+import { ensureMembership } from "@/lib/membership";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -85,43 +87,6 @@ async function refreshTelegramPost(id: string) {
 /* Nomzod yaratish                                                    */
 /* ------------------------------------------------------------------ */
 
-export async function createCandidate(
-  _previous: CmsResult,
-  formData: FormData,
-): Promise<CmsResult> {
-  const admin = await guard();
-  const fullName = text(formData, "full_name");
-
-  if (fullName.length < 2) {
-    return { status: "error", field: "full_name", message: "Ism familiyani kiriting." };
-  }
-
-  const supabase = await createClient();
-  const slug = await uniqueSlug(supabase, text(formData, "slug") || fullName);
-
-  const { data, error } = await supabase
-    .from("candidates")
-    .insert({
-      full_name: fullName,
-      slug,
-      title: nullable(formData, "title"),
-      status: "draft",
-      created_by: admin.id,
-    })
-    .select("id")
-    .single();
-
-  if (error || !data) {
-    return { status: "error", message: "Nomzod yaratilmadi. Qayta urinib koʻring." };
-  }
-
-  revalidatePath("/nomzodlar");
-  redirect(`/nomzodlar/${data.id}`);
-}
-
-/* ------------------------------------------------------------------ */
-/* Asosiy maydonlar                                                   */
-/* ------------------------------------------------------------------ */
 
 export async function saveCandidate(
   _previous: CmsResult,
@@ -193,6 +158,8 @@ export async function saveCandidate(
   const postRefreshing = await refreshTelegramPost(id);
 
   revalidatePath(`/nomzodlar/${id}`);
+  revalidatePath(`/postlar/${id}`);
+  revalidatePath("/postlar");
   revalidatePath("/nomzodlar");
   const parts = [
     slugChanged ? `Saqlandi. Yangi havola: /yoshlar/${slug} (eskisi endi ochilmaydi).` : `Saqlandi. Havola: /yoshlar/${slug}`,
@@ -217,6 +184,7 @@ export async function setCandidateStatus(
     return { status: "error", message: "Notoʻgʻri holat." };
   }
 
+  if(next==="published")await ensureMembership(id);
   const supabase = await createClient();
   const { error } = await supabase
     .from("candidates")
@@ -228,6 +196,8 @@ export async function setCandidateStatus(
   }
 
   revalidatePath(`/nomzodlar/${id}`);
+  revalidatePath(`/postlar/${id}`);
+  revalidatePath("/postlar");
   revalidatePath("/nomzodlar");
   return { status: "success", message: "Holat yangilandi." };
 }
@@ -364,7 +334,7 @@ export async function deleteSectionItem(_previous: CmsResult, formData: FormData
   if(error || !data?.length) return {status:"error",message:"Yozuv oʻchirilmadi. Sahifani yangilab qayta urinib koʻring."};
   const post = await refreshTelegramPost(candidateId);
   revalidatePath(`/nomzodlar/${candidateId}`);
-  return {status:post.ok ? "success" : "warning",message:`Yozuv oʻchirildi. ${post.message}${post.ok ? "" : " Rasm va Telegram post boʻlimidagi «Rasm va matnni yangilash» tugmasini bosing."}`.trim()};
+  return {status:post.ok ? "success" : "warning",message:`Yozuv oʻchirildi. ${post.message}${post.ok ? "" : " Postlar boʻlimidagi «Rasm va matnni yangilash» tugmasini bosing."}`.trim()};
 }
 
 /* ------------------------------------------------------------------ */
@@ -407,7 +377,7 @@ export async function createCandidatePhotoUpload(
   mime: string,
   size: number,
   variant: "portrait" | "white",
-): Promise<{ ok: true; path: string; uploadToken: string } | { ok: false; message: string }> {
+): Promise<{ ok: true; path: string; uploadToken: string } | { ok: false; message: string; retryAfter?:number }> {
   await guard();
   return createCandidatePhotoUploadUrl(id, mime, size, variant);
 }
@@ -417,6 +387,8 @@ export async function confirmCandidatePhoto(id: string, path: string, whitePath:
   await guard();
   const res = await applyCandidatePhoto(id, path, whitePath);
   revalidatePath(`/nomzodlar/${id}`);
+  revalidatePath(`/postlar/${id}`);
+  revalidatePath("/postlar");
   revalidatePath("/nomzodlar");
   revalidatePath("/anketalar");
   return res;
@@ -429,13 +401,15 @@ export async function confirmCandidatePhoto(id: string, path: string, whitePath:
 export async function sendCandidatePostAction(
   id: string,
   update = false,
-): Promise<{ ok: true; url: string; imageUrl: string | null; updated: boolean } | { ok: false; message: string }> {
+): Promise<{ ok: true; url: string; imageUrl: string | null; updated: boolean } | { ok: false; message: string; retryAfter?:number }> {
   await guard();
   const result = await sendCandidatePost(id, { update });
   revalidatePath("/nomzodlar");
   revalidatePath(`/nomzodlar/${id}`);
+  revalidatePath(`/postlar/${id}`);
+  revalidatePath("/postlar");
   revalidatePath("/anketalar");
-  return result.ok ? result : {ok:false,message:readablePostError(result.message)};
+  return result.ok ? result : {...result,message:readablePostError(result.message)};
 }
 
 /** «Barchasi»: nashr etilgan barcha nomzodlar (ro'yxatda ko'rinmaganlari ham). */
@@ -457,22 +431,24 @@ export async function listPublishedCandidateIds(onlyNotPosted: boolean): Promise
 /* VIP profil: nomzod kabinetda o'z dizaynini tanlay oladi            */
 /* ------------------------------------------------------------------ */
 
-export async function setCandidateVip(id: string, vip: boolean): Promise<{ ok: boolean; message: string }> {
+export async function setCandidateVip(id: string, vip: boolean, months=1): Promise<{ ok: boolean; message: string }> {
   await guard();
-  const supabase = await createClient();
   // Hisob muddati ham yangilanadi (VIP dizayn faqat muddat ichida ko'rinadi).
-  const { data: account } = await createAdminClient()
-    .from("candidate_accounts")
-    .select("expires_at")
-    .eq("candidate_id", id)
-    .maybeSingle()
-    .then((r) => r, () => ({ data: null }));
-  const { error } = await supabase
-    .from("candidates")
-    .update({ is_vip: vip, vip_until: account?.expires_at ?? null })
-    .eq("id", id);
-  if (error) return { ok: false, message: "Saqlab boʻlmadi. SQL faylni qayta ishga tushiring." };
+  if (![1,3,6].includes(months)) return {ok:false,message:"VIP muddati: 1, 3 yoki 6 oy."};
+  const db=createAdminClient();
+  const {data:account}=await db.from("candidate_accounts").select("expires_at,frozen_at").eq("candidate_id",id).maybeSingle();
+  if(vip && (!account || account.frozen_at || Date.parse(account.expires_at)<=Date.now())) return {ok:false,message:"Avval asosiy aʼzolikni faollashtiring."};
+  const now=new Date();
+  const {data:profile}=await db.from("candidates").select("is_vip,vip_until,vip_started_at").eq("id",id).maybeSingle();
+  if(!profile)return {ok:false,message:"Aʼzo topilmadi."};
+  const continuing=vip && profile.is_vip && !!profile.vip_until && Date.parse(profile.vip_until)>now.getTime();
+  const from=continuing?new Date(profile.vip_until!):now;
+  const {error}=await db.from("candidates").update({is_vip:vip,vip_started_at:vip?(continuing?(profile.vip_started_at||now.toISOString()):now.toISOString()):null,vip_until:vip?addMonths(from,months).toISOString():null,...(!vip?{vip_theme:"default"}:{})}).eq("id",id);
+  if(error) return {ok:false,message:"VIP holati saqlanmadi."};
+  await db.from("member_notifications").insert({member_id:id,kind:vip?"vip_started":"vip_ended",title:vip?"VIP aʼzolik faollashtirildi.":"VIP aʼzolik bekor qilindi.",href:"/kabinet?bolim=vip"});
   revalidatePath(`/nomzodlar/${id}`);
+  revalidatePath(`/postlar/${id}`);
+  revalidatePath("/postlar");
   revalidatePath("/nomzodlar");
   revalidatePath("/hisob");
   return {
@@ -492,6 +468,8 @@ export async function setEducationStatus(_prev: CmsResult, fd: FormData): Promis
   const {data,error} = await db.from("candidate_education").update({study_status:status || null,is_current:status === "studying"}).eq("id",educationId).eq("candidate_id",id).select("id").maybeSingle();
   if(error || !data) return {status:"error",message:"Taʼlim holati saqlanmadi."};
   revalidatePath(`/nomzodlar/${id}`);
+  revalidatePath(`/postlar/${id}`);
+  revalidatePath("/postlar");
   const post = await refreshTelegramPost(id);
   return {status:post && !post.ok ? "warning" : "success",message:`Taʼlim holati saqlandi. ${post?.message || ""}`};
 }

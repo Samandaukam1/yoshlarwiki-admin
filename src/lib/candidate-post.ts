@@ -136,7 +136,7 @@ export async function anketaForCandidate(db: Db, id: string) {
 export async function sendCandidatePost(
   id: string,
   options: { update?: boolean } = {},
-): Promise<{ ok: true; url: string; imageUrl: string | null; updated: boolean } | { ok: false; message: string }> {
+): Promise<{ ok: true; url: string; imageUrl: string | null; updated: boolean } | { ok: false; message: string; retryAfter?:number }> {
   const db = createAdminClient();
   const found = await anketaForCandidate(db, id);
   if ("error" in found) return { ok: false, message: found.error ?? "Xato." };

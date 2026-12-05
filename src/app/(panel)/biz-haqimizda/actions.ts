@@ -48,6 +48,9 @@ export async function saveAbout(
     return { status: "error", message: "Narx juda katta — tekshirib koʻring." };
   }
 
+  const original=value(formData,"fee_original_amount").replace(/\D/g,"");
+  const discount=formData.get("fee_discount_enabled")==="on";
+  if(discount && (!original || Number(original)<=Number(feeAmount))) return {status:"error",message:"Chegirma uchun haqiqiy asl narx amaldagi narxdan katta boʻlsin."};
   const rules = formData
     .getAll("rules")
     .map((rule) => String(rule).trim())
@@ -59,6 +62,8 @@ export async function saveAbout(
     fee_enabled: formData.get("fee_enabled") === "on",
     fee_title: value(formData, "fee_title") || "Badal toʻlovi",
     fee_amount: feeAmount,
+    fee_original_amount:original,
+    fee_discount_enabled:discount,
     fee_currency: value(formData, "fee_currency") || "soʻm",
     fee_period: value(formData, "fee_period"),
     fee_description: value(formData, "fee_description"),

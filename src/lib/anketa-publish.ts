@@ -1,3 +1,4 @@
+import { ensureMembership } from "./membership";
 import "server-only";
 
 import { sanitizeAnswers, type AnketaAnswers } from "./anketa";
@@ -148,6 +149,7 @@ export async function publishAnketaById(
     anketa = (await loadAnketa(id)) ?? anketa;
   }
 
+  await ensureMembership(anketa.candidate_id!);
   const now = new Date().toISOString();
   const { data: candidate, error: pubError } = await db
     .from("candidates")

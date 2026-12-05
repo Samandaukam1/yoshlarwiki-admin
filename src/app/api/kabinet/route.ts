@@ -1,3 +1,5 @@
+import { communityAction, activeVip } from "@/lib/community";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { accountFromToken, loginCandidate, logoutCandidate } from "@/lib/candidate-account";
@@ -53,6 +55,12 @@ export async function POST(request: NextRequest) {
     const account = await accountFromToken(token);
     if (!account) return json(UNAUTHORIZED, 401);
 
+    const community=await communityAction(account,body);
+    if(community) return json(community);
+    if (["photo-upload", "photo-confirm"].includes(action)) {
+      const vip=await activeVip(account.candidate_id);
+      if(!vip.active || vip.profile.last_self_edit_at && Date.parse(vip.profile.last_self_edit_at)>Date.now()-30*86400000) return json({ok:false,message:"Profilni har 30 kunda bir marta faqat faol VIP aʼzo tahrirlay oladi."},403);
+    }
     switch (action) {
       case "me": {
         const data = await loadKabinet(account.candidate_id, account.login, account.expires_at);
@@ -69,12 +77,18 @@ export async function POST(request: NextRequest) {
         );
       }
       case "photo-confirm": {
-        const res = await applyCandidatePhoto(
-          account.candidate_id,
-          String(body.path ?? ""),
-          body.whitePath ? String(body.whitePath) : null,
-        );
-        return json(res);
+        const db=createAdminClient();
+        const previous=(await activeVip(account.candidate_id)).profile.last_self_edit_at;
+        const {data:claimed,error}=await db.rpc("member_claim_edit",{p_member:account.candidate_id});
+        if(error||!claimed)return json({ok:false,message:"30 kunlik tahrirlash cheklovi yoki VIP holatini tekshiring."},403);
+        try {
+          const res=await applyCandidatePhoto(account.candidate_id,String(body.path??""),body.whitePath?String(body.whitePath):null);
+          if(!res.ok)await db.from("candidates").update({last_self_edit_at:previous}).eq("id",account.candidate_id).eq("last_self_edit_at",claimed);
+          return json(res);
+        } catch(error) {
+          // An ambiguous network failure may have saved the image; do not grant a second edit automatically.
+          console.error("[photo-confirm]",error);return json({ok:false,message:"Rasm natijasini tasdiqlab boʻlmadi. Administratorga murojaat qiling."},500);
+        }
       }
       default:
         return json({ ok: false, message: "Nomaʼlum amal." }, 400);

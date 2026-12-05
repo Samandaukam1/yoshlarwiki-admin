@@ -14,11 +14,6 @@ import {
   SocialSection,
   StatusControls,
 } from "./sections";
-import { anketaForCandidate } from "@/lib/candidate-post";
-import { buildOfficialText } from "@/lib/channel-post";
-import { TelegramText } from "./telegram-text";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { CandidatePhotoPost } from "./photo-post";
 import { deleteCandidate } from "../actions";
 import { Badge, btn, Card, CardTitle, PageHeader } from "@/components/ui";
 import { canWrite, requireAdmin } from "@/lib/auth";
@@ -67,23 +62,9 @@ export default async function EditCandidatePage(
     supabase.from("candidate_projects").select("*").eq("candidate_id", id).order("sort_order"),
     supabase.from("candidate_social_links").select("*").eq("candidate_id", id).order("sort_order"),
   ]);
-  const { data: linkedAnketa } = await supabase
-    .from("anketalar")
-    .select("post_image_url")
-    .eq("candidate_id", id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  const { data: caption } = await createAdminClient().from("site_settings").select("value").eq("key", `telegram_caption_${id}`).maybeSingle();
-  let initialCaption = typeof caption?.value === "string" ? caption.value : "";
-  if (!initialCaption && candidate.status === "published" && candidate.portrait_url) {
-    const source = await anketaForCandidate(createAdminClient(), id);
-    if (!("error" in source)) initialCaption = buildOfficialText(source.anketa);
-  }
-  const writable = canWrite(admin);
-  const status = candidate.status as CandidateStatus;
-  const siteUrl = USER_SITE_URL;
+  const writable=canWrite(admin);
+  const status=candidate.status as CandidateStatus;
+  const siteUrl=USER_SITE_URL;
 
   return (
     <SectionFeedbackProvider candidateId={id}>
@@ -181,17 +162,8 @@ export default async function EditCandidatePage(
             </p>
           </Card>
 
-          <TelegramText id={id} initial={initialCaption} disabled={!writable} />
 
-          <CandidatePhotoPost
-            candidateId={id}
-            name={candidate.full_name}
-            portraitUrl={candidate.portrait_url}
-            postImageUrl={candidate.post_image_url ?? linkedAnketa?.post_image_url ?? null}
-            postUrl={candidate.post_url}
-            published={status === "published"}
-            disabled={!writable}
-          />
+
 
           <CategoryPicker
             candidateId={id}

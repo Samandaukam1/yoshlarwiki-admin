@@ -1,3 +1,4 @@
+import { isAbsentInfo } from "./ai/text";
 import { studyText } from "./anketa";
 /**
  * Telegram post rasmi (shablon) uchun matnlar: F.I.Sh, taʼlim, yutuq.
@@ -166,7 +167,7 @@ function achievementScore(title: string): number {
 /** 3-quti: eng katta yutuq. Yutuq bo'lmasa — "" (quti chiqmaydi). */
 export function achievementLine(a: AnketaAnswers): string {
   if (a.skipped.includes("achievements")) return "";
-  const items = a.achievements.map((x) => tidy(x.title)).filter((x) => x.length > 1);
+  const items = a.achievements.map((x) => tidy(x.title)).filter((x) => x.length > 1 && !isAbsentInfo(x));
   if (!items.length) return "";
   let best = items[0];
   let bestScore = achievementScore(best);
@@ -252,17 +253,11 @@ export function fitText(
     if (lines.length <= allowed) return { lines, size };
   }
 
-  const size = opts.minSize;
-  const maxLines = opts.threeLinesBelow && size <= opts.threeLinesBelow ? 3 : 2;
-  const lines = wrapText(clean, size, opts.maxWidth, opts.weight).slice(0, maxLines);
-  // Oxirgi qatorga «…» sig'guncha so'zlarni olib tashlaymiz.
-  let last = lines[maxLines - 1] ?? "";
-  while (last && textWidth(`${last}…`, size, opts.weight) > opts.maxWidth) {
-    const cut = last.lastIndexOf(" ");
-    last = cut > 0 ? last.slice(0, cut) : last.slice(0, -1);
+  for(let size=opts.minSize-2;size>=16;size-=2){
+    const lines=wrapText(clean,size,opts.maxWidth,opts.weight);
+    if(lines.length<=4)return {lines,size};
   }
-  lines[maxLines - 1] = `${last.replace(/[\s,.;:–—-]+$/, "")}…`;
-  return { lines, size };
+  return {lines:wrapText(clean,16,opts.maxWidth,opts.weight),size:16};
 }
 
 /* ------------------------------------------------------------------ */
@@ -273,16 +268,13 @@ const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const endDot = (t: string) => (/[.!?…]$/.test(t) ? t : `${t}.`);
 
 /** So'z chegarasida qisqartirish. */
-function clipWords(text: string, max: number): string {
-  const t = tidy(text);
-  if (t.length <= max) return t;
-  const cut = t.slice(0, max);
-  const space = cut.lastIndexOf(" ");
-  return `${tidy(space > max * 0.5 ? cut.slice(0, space) : cut)}…`;
+function clipWords(text: string): string {
+  // Layout drops whole optional sentences, never pieces of words or trailing ellipses.
+  return tidy(text);
 }
 
-const sentence = (t: string, max = 90) => {
-  const c = clipWords(t, max);
+const sentence = (t: string) => {
+  const c = clipWords(t);
   return c ? endDot(capitalize(c)) : "";
 };
 
@@ -293,7 +285,7 @@ const sentence = (t: string, max = 90) => {
 export function postSentences(a: AnketaAnswers): string[] {
   const out: string[] = [];
 
-  if (a.activity.trim()) out.push(sentence(a.activity, 80));
+  if (a.activity.trim()) out.push(sentence(a.activity));
 
   const education = studyText(a);
   if (education) out.push(education);
@@ -301,9 +293,9 @@ export function postSentences(a: AnketaAnswers): string[] {
   const achievement = achievementLine(a);
   if (achievement) out.push(sentence(achievement));
 
-  const project = a.projects.find((p) => p.title.trim());
-  const experience = a.experience.find((e) => e.title.trim());
-  if (project) out.push(sentence(`«${tidy(project.title).replace(/[«»"]/g, "")}» loyihasi muallifi`));
+  const project = a.projects.find((p) => p.title.trim() && !isAbsentInfo(p.title));
+  const experience = a.experience.find((e) => e.title.trim() && !isAbsentInfo(e.title));
+  if (project) out.push(sentence(`Loyiha: «${tidy(project.title).replace(/[«»"]/g, "")}»`));
   else if (experience) out.push(sentence(experience.title));
 
   if (out.length < 4 && a.birth_place.trim()) {
@@ -314,8 +306,8 @@ export function postSentences(a: AnketaAnswers): string[] {
   if (out.length < 3 && a.about.trim()) {
     const first = (a.about.replace(/\s+/g, " ").match(/[^.!?]+[.!?]*/g) ?? []).map((x) => x.trim())[0];
     const firstPerson = /(^|\s)(men|mening|meni|menga)(\s|[,.!?]|$)|[a-zʻʼ']+(man|dim|ganman|yapman)([,.!?]|\s|$)/i;
-    if (first && !firstPerson.test(first)) out.push(sentence(first, 100));
+    if (first && !firstPerson.test(first)) out.push(sentence(first));
   }
 
-  return out.filter(Boolean).slice(0, 4);
+  return out.filter(Boolean).filter(fact=>!/…|\.\.\./.test(fact)).slice(0, 4);
 }

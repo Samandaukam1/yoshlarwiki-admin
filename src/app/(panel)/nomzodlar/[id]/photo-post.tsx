@@ -99,7 +99,7 @@ export function CandidatePhotoPost({
     setBusy("post");
     setStatus(link ? "Post yangilanmoqda…" : "Kanalga yuborilmoqda…");
     try {
-      const res = await sendCandidatePostAction(candidateId, true);
+      const res = await sendCandidatePostAction(candidateId, !!link);
       if (res.ok) {
         setLink(res.url);
         if (res.imageUrl) setPostImage(res.imageUrl);

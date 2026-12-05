@@ -1,8 +1,10 @@
 import "server-only";
 
+import { cleanText } from "./ai/text";
+import sharp from "sharp";
+import { activeVip } from "./community";
 import { sanitizeAnswers, type AnketaAnswers } from "./anketa";
-import { profileUrlFor, uniqueSlug } from "./anketa-server";
-import { slugify } from "./constants";
+import { profileUrlFor } from "./anketa-server";
 import { readablePostError } from "./post-errors";
 import { sendCandidatePost } from "./candidate-post";
 import { createAdminClient } from "./supabase/admin";
@@ -15,7 +17,7 @@ import { isVipTheme, type VipTheme } from "./vip-theme";
  * yangisiga almashadi, eski havola ochilmay qoladi.
  */
 
-export type KabinetEducation = { institution: string; degree: string; start_year: string; end_year: string };
+export type KabinetEducation = { institution: string; degree: string; start_year: string; end_year: string; study_status?: ""|"studying"|"graduated" };
 export type KabinetExperience = { year_label: string; title: string; description: string };
 export type KabinetAchievement = { title: string; year: string; description: string };
 export type KabinetProject = { title: string; url: string; description: string };
@@ -127,6 +129,7 @@ export function sanitizeProfile(raw: unknown): KabinetProfile {
         degree: line(x.degree, 200),
         start_year: year(x.start_year),
         end_year: year(x.end_year),
+        study_status: x.study_status === "studying" || x.study_status === "graduated" ? x.study_status : "",
       }),
       (x) => !!x.institution,
     ),
@@ -183,7 +186,7 @@ export async function loadKabinet(candidateId: string, login: string, expiresAt:
     postUrl: c.post_url,
     login,
     expiresAt,
-    isVip: c.is_vip,
+    isVip: c.is_vip && !!c.vip_until && Date.parse(c.vip_until)>Date.now(),
     vipTheme: isVipTheme(c.vip_theme) ? c.vip_theme : "default",
     profile: {
       full_name: c.full_name,
@@ -202,6 +205,7 @@ export async function loadKabinet(candidateId: string, login: string, expiresAt:
         degree: x.degree ?? "",
         start_year: x.start_year ? String(x.start_year) : "",
         end_year: x.end_year ? String(x.end_year) : "",
+        study_status:x.study_status === "studying" || x.study_status === "graduated" ? x.study_status : "",
       })),
       experience: (experience ?? []).map((x) => ({
         year_label: x.year_label === "—" ? "" : x.year_label,
@@ -259,115 +263,37 @@ export async function saveKabinet(
   candidateId: string,
   raw: unknown,
 ): Promise<{ ok: boolean; message: string; warning?: boolean; slug?: string; postUrl?: string | null }> {
+  const permission=await activeVip(candidateId);
+  if(!permission.active) return {ok:false,message:"Profilni tahrirlash faqat faol VIP aʼzolar uchun."};
+  if(permission.profile.last_self_edit_at && Date.parse(permission.profile.last_self_edit_at)>Date.now()-30*86400000) return {ok:false,message:"Profilni har 30 kunda bir marta tahrirlash mumkin."};
   const p = sanitizeProfile(raw);
+  for(const key of ["title","intro","about","activity_field","direction","specialization"] as const) p[key]=cleanText(p[key]);
+  p.education=p.education.map(x=>({...x,institution:cleanText(x.institution),degree:cleanText(x.degree)}));
+  p.experience=p.experience.map(x=>({...x,title:cleanText(x.title),description:cleanText(x.description)}));
+  p.achievements=p.achievements.map(x=>({...x,title:cleanText(x.title),description:cleanText(x.description)}));
+  p.projects=p.projects.map(x=>({...x,title:cleanText(x.title),description:cleanText(x.description)}));
   if (p.full_name.length < 3) return { ok: false, message: "F.I.Sh ni toʻliq yozing." };
 
   const db = createAdminClient();
   const { data: candidate } = await db.from("candidates").select("*").eq("id", candidateId).maybeSingle();
   if (!candidate) return { ok: false, message: "Profil topilmadi." };
 
-  // Ism o'zgarsa — havola ham yangi ismdan (eski havola ochilmaydi).
-  const slug =
-    p.full_name !== candidate.full_name && slugify(p.full_name) !== candidate.slug
-      ? await uniqueSlug(db, p.full_name, candidateId)
-      : candidate.slug;
-
-  const nullable = (v: string) => v || null;
-  const { error } = await db
-    .from("candidates")
-    .update({
-      full_name: p.full_name,
-      slug,
-      title: nullable(p.title),
-      intro: nullable(p.intro),
-      about: nullable(p.about),
-      birth_date: nullable(p.birth_date),
-      birth_place: nullable(p.birth_place),
-      activity_field: nullable(p.activity_field),
-      direction: nullable(p.direction),
-      specialization: nullable(p.specialization),
-      years_experience: p.years_experience ? Number(p.years_experience) : null,
-      video_url: nullable(p.video_url),
-      projects_count: p.projects.length || null,
-      portrait_alt: `${p.full_name} portreti`,
-    })
-    .eq("id", candidateId);
-  if (error) return { ok: false, message: "Saqlab boʻlmadi. Qayta urinib koʻring." };
-
-  const deletions = await Promise.all([
-    db.from("candidate_education").delete().eq("candidate_id", candidateId),
-    db.from("candidate_experience").delete().eq("candidate_id", candidateId),
-    db.from("candidate_achievements").delete().eq("candidate_id", candidateId),
-    db.from("candidate_projects").delete().eq("candidate_id", candidateId),
-    db.from("candidate_social_links").delete().eq("candidate_id", candidateId),
-  ]);
-
-  if (deletions.some(result=>result.error)) return {ok:false,message:"Asosiy profil saqlandi, ammo eski boʻlimlarni yangilashda xato yuz berdi. Qayta saqlang."};
-
-  const jobs: PromiseLike<unknown>[] = [];
-  if (p.education.length) {
-    jobs.push(
-      db.from("candidate_education").insert(
-        p.education.map((x, i) => ({
-          candidate_id: candidateId,
-          institution: x.institution,
-          degree: x.degree || null,
-          start_year: x.start_year ? Number(x.start_year) : null,
-          end_year: x.end_year ? Number(x.end_year) : null,
-          sort_order: i,
-        })),
-      ),
-    );
+  const staged=(raw && typeof raw==='object' ? (raw as {staged_photo?:{path?:unknown;whitePath?:unknown}}).staged_photo : null);
+  const photo:Record<string,string>={};
+  if(staged){
+    for(const [key,path] of [['photo_path',staged.path],['white_path',staged.whitePath]] as const){
+      if(typeof path!=="string" || !path.startsWith(`candidate/${candidateId}/`) || path.includes('..') || path.length>250)return {ok:false,message:"Notoʻgʻri rasm fayli."};
+      const storage=db.storage.from('portraits');
+      const {data:file,error}=await storage.download(path);
+      if(error||!file||file.size>15*1024*1024)return {ok:false,message:"Yuklangan rasm topilmadi yoki juda katta."};
+      try{const metadata=await sharp(Buffer.from(await file.arrayBuffer()),{limitInputPixels:40_000_000}).metadata();if(!['png','jpeg','webp'].includes(metadata.format||''))throw new Error('format');}catch{return {ok:false,message:"Rasm formati notoʻgʻri."};}
+      photo[key]=path;
+      photo[key==='photo_path'?'portrait_url':'photo_white_url']=storage.getPublicUrl(path).data.publicUrl;
+    }
   }
-  if (p.experience.length) {
-    jobs.push(
-      db.from("candidate_experience").insert(
-        p.experience.map((x, i) => ({
-          candidate_id: candidateId,
-          year_label: x.year_label || "—",
-          title: x.title,
-          description: x.description || null,
-          sort_order: i,
-        })),
-      ),
-    );
-  }
-  if (p.achievements.length) {
-    jobs.push(
-      db.from("candidate_achievements").insert(
-        p.achievements.map((x, i) => ({
-          candidate_id: candidateId,
-          title: x.title,
-          year: x.year ? Number(x.year) : null,
-          description: x.description || null,
-          sort_order: i,
-        })),
-      ),
-    );
-  }
-  if (p.projects.length) {
-    jobs.push(
-      db.from("candidate_projects").insert(
-        p.projects.map((x, i) => ({
-          candidate_id: candidateId,
-          title: x.title,
-          url: x.url || null,
-          description: x.description || null,
-          is_active: true,
-          sort_order: i,
-        })),
-      ),
-    );
-  }
-  if (p.socials.length) {
-    jobs.push(
-      db.from("candidate_social_links").insert(
-        p.socials.map((x, i) => ({ candidate_id: candidateId, platform: x.platform, url: x.url, sort_order: i })),
-      ),
-    );
-  }
-  const changes = await Promise.all(jobs);
-  if (changes.some(result => !!(result as {error?:unknown}).error)) return {ok:false,message:"Profilning ayrim maʼlumotlari saqlandi, ammo boʻlimlarni toʻliq saqlab boʻlmadi. Telegram posti yangilanmadi. Maʼlumotlarni tekshirib qayta saqlang."};
+  const slug=candidate.slug;
+  const {error}=await db.rpc("member_save_profile",{p_member:candidateId,p:{...p,...photo} as unknown as import("./supabase/database.types").Json});
+  if(error) return {ok:false,message:"Profil saqlanmadi. Faol VIP va 30 kunlik tahrirlash muddatini tekshiring. Avvalgi maʼlumotlar saqlandi."};
 
   // Bog'langan anketa ham yangilanadi (post matni va admin paneldagi anketa shu ma'lumotda bo'ladi).
   const { data: anketalar } = await db
@@ -385,7 +311,7 @@ export async function saveKabinet(
   let message = "Saqlandi. Profilingiz yangilandi.";
   let warning = false;
   let postUrl: string | null = candidate.post_url;
-  if (candidate.status === "published" && candidate.portrait_url) {
+  if (candidate.status === "published" && (candidate.portrait_url||photo.portrait_url)) {
     try {
       const post = await sendCandidatePost(candidateId, { update: true });
       if (post.ok) {postUrl=post.url;message="Saqlandi: profil va Telegram’dagi eski post rasmi va matni yangilandi.";}
@@ -401,17 +327,17 @@ export async function saveKabinet(
 export async function saveKabinetTheme(
   candidateId: string,
   theme: unknown,
-  accountExpiresAt: string,
+  _accountExpiresAt: string,
 ): Promise<{ ok: boolean; message: string; slug?: string }> {
   if (!isVipTheme(theme)) return { ok: false, message: "Notoʻgʻri dizayn." };
   const db = createAdminClient();
-  const { data: c } = await db.from("candidates").select("id, slug, is_vip").eq("id", candidateId).maybeSingle();
+  const { data: c } = await db.from("candidates").select("id, slug, is_vip, vip_until").eq("id", candidateId).maybeSingle();
   if (!c) return { ok: false, message: "Profil topilmadi." };
-  if (!c.is_vip) return { ok: false, message: "Dizayn tanlash faqat VIP profillar uchun." };
+  if (!c.is_vip || !c.vip_until || Date.parse(c.vip_until)<=Date.now()) return { ok: false, message: "Dizayn tanlash faqat VIP profillar uchun." };
   // vip_until ham qayta yoziladi — sayt dizaynni faqat hisob muddati ichida ko'rsatadi.
   const { error } = await db
     .from("candidates")
-    .update({ vip_theme: theme, vip_until: accountExpiresAt })
+    .update({ vip_theme: theme })
     .eq("id", c.id);
   if (error) return { ok: false, message: "Saqlab boʻlmadi." };
   return { ok: true, message: "Dizayn saqlandi — profilingiz yangi dizaynda.", slug: c.slug };

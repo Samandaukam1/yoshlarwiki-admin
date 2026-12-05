@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Plus, Users } from "lucide-react";
+import { Users } from "lucide-react";
 
 import { BulkPostTable, type BulkRow } from "./bulk-table";
 
@@ -84,10 +84,7 @@ export default async function CandidatesPage(props: PageProps<"/nomzodlar">) {
         title="Nomzodlar"
         description={`${count ?? 0} ta profil`}
       >
-        <ButtonLink href="/nomzodlar/yangi">
-          <Plus className="size-4" strokeWidth={2.2} />
-          Yangi nomzod
-        </ButtonLink>
+        <ButtonLink href="/nomzodlar/xatoliklar">Xatoliklar</ButtonLink>
       </PageHeader>
 
       <div className="mt-6">
@@ -99,17 +96,13 @@ export default async function CandidatesPage(props: PageProps<"/nomzodlar">) {
           <EmptyState
             icon={Users}
             title="Nomzod topilmadi"
-            description="Yangi nomzod qoʻshing yoki filtrlarni oʻzgartiring."
-            action={
-              <ButtonLink href="/nomzodlar/yangi" size="sm">
-                <Plus className="size-4" strokeWidth={2.2} />
-                Yangi nomzod
-              </ButtonLink>
-            }
+            description="Filtrlarni oʻzgartiring yoki anketadan yangi ariza qabul qiling."
+
           />
         </div>
       ) : (
         <BulkPostTable
+          posting={false}
           siteUrl={siteUrl}
           writable={writable}
           rows={rows.map((item) => {

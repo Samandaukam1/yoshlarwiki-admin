@@ -1,20 +1,15 @@
 import "server-only";
 
-import { createCipheriv, createDecipheriv, createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 
 import { createAdminClient } from "./supabase/admin";
 import type { Database } from "./supabase/database.types";
 
-/**
- * Nomzod kabineti hisoblari.
- *
- *  - Hisobni faqat admin yaratadi: login + parol + muddat (1 / 3 / 6 oy).
- *  - Parol: kirish uchun scrypt xesh; admin ko'rishi uchun AES-256-GCM bilan
- *    shifrlangan nusxa. Kalit SUPABASE_SERVICE_ROLE_KEY dan hosil qilinadi —
- *    qo'shimcha sozlash shart emas, bazaning o'zida kalit yo'q.
- *  - Muddat tugasa hisob avtomatik muzlaydi (kirish va sessiya ishlamaydi).
- *  - 5 marta xato paroldan keyin 15 daqiqa blok.
+/** Existing member login/session system. Basic membership lasts one year.
+ * Passwords are scrypt hashes; temporary passwords are shown only once.
+ * Expired/frozen accounts cannot log in or use existing sessions.
+ * VIP is independent and never extended implicitly by login.
  */
 
 export type CandidateAccount = Database["public"]["Tables"]["candidate_accounts"]["Row"];
@@ -25,7 +20,7 @@ const MAX_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
 const SESSION_DAYS = 30;
 
-export const TERM_MONTHS = [1, 3, 6] as const;
+export const TERM_MONTHS = [12] as const;
 export type TermMonths = (typeof TERM_MONTHS)[number];
 
 /* ------------------------------------------------------------------ */
@@ -65,37 +60,12 @@ export async function hashPassword(password: string): Promise<string> {
   return `scrypt$${salt.toString("base64")}$${key.toString("base64")}`;
 }
 
-async function verifyPassword(password: string, stored: string): Promise<boolean> {
+export async function verifyCurrentPassword(password: string, stored: string): Promise<boolean> {
   const [scheme, saltB64, keyB64] = stored.split("$");
   if (scheme !== "scrypt" || !saltB64 || !keyB64) return false;
   const expected = Buffer.from(keyB64, "base64");
   const actual = await scryptAsync(password, Buffer.from(saltB64, "base64"), expected.length);
   return actual.length === expected.length && timingSafeEqual(actual, expected);
-}
-
-function cipherKey(): Buffer {
-  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!secret) throw new Error("SUPABASE_SERVICE_ROLE_KEY belgilanmagan.");
-  return createHash("sha256").update(`yoshlarwiki:candidate-password:${secret}`).digest();
-}
-
-export function encryptPassword(password: string): string {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", cipherKey(), iv);
-  const data = Buffer.concat([cipher.update(password, "utf8"), cipher.final()]);
-  return [iv, cipher.getAuthTag(), data].map((b) => b.toString("base64")).join(".");
-}
-
-/** Shifrlangan parolni ochadi. Kalit almashgan bo'lsa — null. */
-export function decryptPassword(stored: string): string | null {
-  try {
-    const [iv, tag, data] = stored.split(".").map((x) => Buffer.from(x, "base64"));
-    const decipher = createDecipheriv("aes-256-gcm", cipherKey(), iv);
-    decipher.setAuthTag(tag);
-    return Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
-  } catch {
-    return null;
-  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -117,8 +87,8 @@ export function addMonths(from: Date, months: number): Date {
   return d;
 }
 
-export function isFrozen(account: Pick<CandidateAccount, "expires_at">): boolean {
-  return new Date(account.expires_at).getTime() <= Date.now();
+export function isFrozen(account: Pick<CandidateAccount, "expires_at"> & {frozen_at?:string|null}): boolean {
+  return !!account.frozen_at || new Date(account.expires_at).getTime() <= Date.now();
 }
 
 /* ------------------------------------------------------------------ */
@@ -139,6 +109,7 @@ export async function loginCandidate(rawLogin: string, password: string): Promis
   if (login.length > 64 || password.length > 128) return { ok: false, message: WRONG };
 
   const db = createAdminClient();
+  await db.rpc("membership_maintenance", {});
   const { data: account } = await db.from("candidate_accounts").select("*").eq("login", login).maybeSingle();
 
   if (!account) {
@@ -152,7 +123,7 @@ export async function loginCandidate(rawLogin: string, password: string): Promis
     return { ok: false, message: `Koʻp marta xato kiritildi. ${minutes} daqiqadan keyin qayta urinib koʻring.` };
   }
 
-  if (!(await verifyPassword(password, account.password_hash))) {
+  if (!(await verifyCurrentPassword(password, account.password_hash))) {
     const attempts = account.failed_attempts + 1;
     const lock = attempts >= MAX_ATTEMPTS;
     await db
@@ -169,28 +140,24 @@ export async function loginCandidate(rawLogin: string, password: string): Promis
   }
 
   if (isFrozen(account)) {
-    return { ok: false, message: "Hisobingiz muddati tugagan va muzlatilgan. Administratorga murojaat qiling." };
+    return { ok: false, message: "Hisobingiz muzlatildi! Aʼzolik muddatingiz tugagan. Hisobingizni qayta faollashtirish uchun administratorga murojaat qiling." };
   }
 
   const token = randomBytes(32).toString("base64url");
   const sessionEnd = Math.min(Date.now() + SESSION_DAYS * 86_400_000, new Date(account.expires_at).getTime());
   const expiresAt = new Date(sessionEnd).toISOString();
 
-  await Promise.all([
+  const results=await Promise.all([
     db.from("candidate_sessions").insert({ token_hash: sha256(token), account_id: account.id, expires_at: expiresAt }),
     db
       .from("candidate_accounts")
       .update({ failed_attempts: 0, locked_until: null, last_login_at: new Date().toISOString() })
       .eq("id", account.id),
     db.from("candidate_sessions").delete().eq("account_id", account.id).lt("expires_at", new Date().toISOString()),
-    // VIP dizayn muddati hisob muddati bilan bir xil bo'lib tursin.
-    // (faqat farq qilsa — profilning «yangilangan» vaqti behuda o'zgarmasin).
-    db
-      .from("candidates")
-      .update({ vip_until: account.expires_at })
-      .eq("id", account.candidate_id)
-      .or(`vip_until.is.null,vip_until.neq.${account.expires_at}`),
+
   ]);
+
+  if(results.slice(0,2).some(result=>result.error))return {ok:false,message:"Sessiyani yaratib boʻlmadi. Qayta urinib koʻring."};
 
   return { ok: true, token, expiresAt };
 }
@@ -199,6 +166,7 @@ export async function loginCandidate(rawLogin: string, password: string): Promis
 export async function accountFromToken(token: string | null | undefined): Promise<CandidateAccount | null> {
   if (!token || token.length < 20 || token.length > 100) return null;
   const db = createAdminClient();
+  await db.rpc("membership_maintenance", {});
   const { data: session } = await db
     .from("candidate_sessions")
     .select("account_id, expires_at")
