@@ -6,18 +6,18 @@ Production database backup must be verified BEFORE any migration or bulk changes
 Existing photos, certificates, IDs, URLs and design must be retained.
 
 - [x] Verified fresh database/Storage backup (33 tables, 1228 rows, 682 objects) and offline schema rehearsal
-- [ ] Membership: 1 year, freeze/archive/restore, legacy account provisioning
-- [ ] Independent VIP: 1/3/6 months, edit every 30 days, server authorization
-- [ ] Existing login + member header + 12 cabinet sections
-- [ ] Articles: submission, moderation, public numeric URLs, author profile
-- [ ] Likes, unique views, statistics, saved items, notifications
-- [ ] Posts section and edit controls migrated from candidates
-- [ ] Unified conservative text processing, scan/fix with snapshots
-- [ ] Editable questionnaire portrait prompt
-- [ ] Remove manual candidate creation, dictionary UI, media UI
-- [ ] Dynamic administrator Telegram and membership pricing
-- [ ] Role matrix tests, build and mobile/desktop verification
-- [ ] Migration dry run, production deploy and smoke tests
+- [x] Membership: 1 year, freeze/archive/restore, legacy account provisioning
+- [x] Independent VIP: 1/3/6 months, edit every 30 days, server authorization
+- [x] Existing login + member header + 12 cabinet sections
+- [x] Articles: submission, moderation, public numeric URLs, author profile
+- [x] Likes, unique views, statistics, saved items, notifications
+- [x] Posts section and edit controls migrated from candidates
+- [x] Unified conservative text processing, scan/fix with snapshots
+- [x] Editable questionnaire portrait prompt
+- [x] Remove manual candidate creation, dictionary UI, media UI
+- [x] Dynamic administrator Telegram and membership pricing
+- [x] Role matrix tests, build and mobile/desktop verification
+- [x] Migration dry run, production deploy and smoke tests
 
 Deployment configuration required (before release):
 - Admin `CRON_SECRET`, also used for one-time `/api/maintenance` initialization.
@@ -34,3 +34,12 @@ Completed local validation:
 - Temporary UI test route removed.
 - Private production `CRON_SECRET` and shared counter signing secret configured; no values stored in Git.
 - Persistent backup: /Users/mac/Documents/yoshlarwiki-admin/backups/20261205/full/manifest.json
+
+Production rollout (2026-12-05):
+- Core migration applied successfully in Supabase; minute cron active.
+- Public release 8f9edb3 promoted to yoshlarwiki.uz.
+- Admin release c114922 plus proxy correction 8b07733 deployed to yoshlarwiki-admin.vercel.app.
+- Maintenance initialization returned HTTP 200 JSON {ok:true}.
+- Both main branches pushed to Samandaukam1 GitHub repositories.
+- Role/cooldown/atomicity checks above were isolated local tests, not impersonation of live members.
+- New provisioned accounts use unrecoverable generated password hashes; use the admin one-time password reset to hand out access.
