@@ -12,6 +12,9 @@ const PUBLIC_PATHS = [
   "/api/telegram",
   "/api/ariza-bot",
   "/api/kabinet",
+  // These endpoints validate their own server secret or member session.
+  "/api/community",
+  "/api/maintenance",
 ];
 
 /**
